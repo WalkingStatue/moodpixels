@@ -1,5 +1,5 @@
 import "react-native-get-random-values";
-import { View, Text, Button, TouchableOpacity, ScrollView, TextInput, Alert, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TextInput, Alert } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../../db/db';
 import { moodDefinitions } from '../../../db/schema';
@@ -7,17 +7,30 @@ import { eq } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { useState } from 'react';
 import ColorPicker, { Panel1, Swatches, Preview } from 'reanimated-color-picker';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { Card } from '../../../components/Card';
+import { Button } from '../../../components/Button';
+import { Chip } from '../../../components/MoodPill';
+import { PressableScale } from '../../../components/PressableScale';
+import { IconSymbol } from '../../../components/IconSymbol';
+import { SectionLabel } from '../../../components/SectionLabel';
+import { EmptyState } from '../../../components/EmptyState';
+import { useToast } from '../../../components/Toast';
+import { useThemeColors } from '../../../lib/theme';
 
 const EMOJIS = ['🤩', '🙂', '⚡', '😐', '🌿', '😣', '😒', '🥱', '🤒', '😞', '😡', '😭', '🎉'];
 
 export default function MoodsScreen() {
+  const toast = useToast();
+  const colors = useThemeColors();
   const { data: moods } = useLiveQuery(
-    db.select().from(moodDefinitions).where(eq(moodDefinitions.isArchived, false)).orderBy(moodDefinitions.sortOrder)
+    db.select().from(moodDefinitions).where(eq(moodDefinitions.isArchived, false)).orderBy(moodDefinitions.sortOrder),
   );
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [label, setLabel] = useState('');
-  const [color, setColor] = useState('#000000');
+  const [color, setColor] = useState('#E05A5A');
   const [icon, setIcon] = useState('🤩');
 
   const openEditor = (mood?: typeof moodDefinitions.$inferSelect) => {
@@ -28,7 +41,7 @@ export default function MoodsScreen() {
       setIcon(mood.icon);
     } else {
       if ((moods?.length || 0) >= 10) {
-        Alert.alert("Maximum 10 moods allowed");
+        toast.error('Maximum 10 moods allowed');
         return;
       }
       setEditingId('new');
@@ -39,103 +52,120 @@ export default function MoodsScreen() {
   };
 
   const saveMood = async () => {
-    if (!label.trim()) return;
-
+    if (!label.trim()) {
+      toast.error('Give your mood a name');
+      return;
+    }
     if (editingId === 'new') {
       const newOrder = (moods?.length || 0) + 1;
       await db.insert(moodDefinitions).values({
         id: uuidv4(),
-        label,
+        label: label.trim(),
         colorHex: color,
         icon,
         sortOrder: newOrder,
         isDefault: false,
-        isArchived: false
+        isArchived: false,
       });
     } else if (editingId) {
-      await db.update(moodDefinitions)
-        .set({ label, colorHex: color, icon })
-        .where(eq(moodDefinitions.id, editingId));
+      await db.update(moodDefinitions).set({ label: label.trim(), colorHex: color, icon }).where(eq(moodDefinitions.id, editingId));
     }
     setEditingId(null);
+    toast.success('Mood saved');
   };
 
-  const archiveMood = (id: string, label: string) => {
-     Alert.alert(
-       'Archive mood?',
-       `"${label}" will be hidden from new entries. Days already logged with it keep their color.`,
-       [
-         { text: 'Cancel', style: 'cancel' },
-         {
-           text: 'Archive',
-           style: 'destructive',
-           onPress: async () => {
-             await db.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, id));
-           },
-         },
-       ]
-     );
+  const archiveMood = (id: string, moodLabel: string) => {
+    Alert.alert(
+      'Archive mood?',
+      `"${moodLabel}" will be hidden from new entries. Days already logged with it keep their color.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Archive',
+          style: 'destructive',
+          onPress: async () => {
+            await db.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, id));
+            toast.success('Mood archived');
+          },
+        },
+      ],
+    );
   };
 
+  // ---- Editor view ----
   if (editingId) {
     return (
-       <View className="flex-1 p-4 bg-cream dark:bg-navy mt-4">
-          <Text className="text-xl font-bold mb-4 text-black dark:text-white">Edit Mood</Text>
-
+      <ScreenContainer scroll>
+        <ScreenHeader title={editingId === 'new' ? 'New Mood' : 'Edit Mood'} compact onBack={() => setEditingId(null)} />
+        <View className="px-screen">
+          <SectionLabel>Name</SectionLabel>
           <TextInput
-             value={label} onChangeText={setLabel}
-             placeholder="Mood Label"
-             className="bg-white dark:bg-gray-800 p-4 rounded mb-4 text-black dark:text-white"
+            value={label}
+            onChangeText={setLabel}
+            placeholder="e.g. Calm"
+            placeholderTextColor={colors.textFaint}
+            className="bg-surfaceAlt border border-border rounded-md px-4 py-3.5 text-body text-text"
           />
 
-          <Text className="text-lg mb-2 text-black dark:text-white">Icon</Text>
-          <ScrollView horizontal className="mb-4">
-             {EMOJIS.map(e => (
-               <TouchableOpacity
-                 key={e}
-                 onPress={() => setIcon(e)}
-                 className={`p-2 mr-2 rounded-full ${icon === e ? 'bg-blue-200' : 'bg-gray-200'}`}
-               >
-                 <Text className="text-2xl">{e}</Text>
-               </TouchableOpacity>
-             ))}
+          <SectionLabel>Emoji</SectionLabel>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="py-1">
+            {EMOJIS.map((e) => (
+              <Chip key={e} label={e} selected={icon === e} onPress={() => setIcon(e)} />
+            ))}
           </ScrollView>
 
-          <Text className="text-lg mb-2 text-black dark:text-white">Color</Text>
-          <ColorPicker style={{ width: '100%', marginBottom: 20 }} value={color} onComplete={({hex}) => setColor(hex)}>
-            <Preview />
-            <Panel1 />
-            <Swatches />
-          </ColorPicker>
+          <SectionLabel>Color</SectionLabel>
+          <Card className="p-4">
+            <ColorPicker style={{ width: '100%', gap: 16 }} value={color} onComplete={({ hex }) => setColor(hex)}>
+              <Preview hideInitialColor />
+              <Panel1 />
+              <Swatches />
+            </ColorPicker>
+          </Card>
 
-          <View className="flex-row justify-between">
-            <Button title="Cancel" onPress={() => setEditingId(null)} />
-            <Button title="Save" onPress={saveMood} />
+          <View className="flex-row mt-6" style={{ gap: 12 }}>
+            <View className="flex-1">
+              <Button title="Cancel" variant="secondary" fullWidth onPress={() => setEditingId(null)} />
+            </View>
+            <View className="flex-1">
+              <Button title="Save" leftIcon="check" fullWidth onPress={saveMood} />
+            </View>
           </View>
-       </View>
+        </View>
+      </ScreenContainer>
     );
   }
 
+  // ---- List view ----
   return (
-    <ScrollView className="flex-1 p-4 bg-cream dark:bg-navy">
-      <View className="flex-row justify-between items-center mb-6 mt-4">
-        <Text className="text-xl font-bold text-black dark:text-white">Manage Moods</Text>
-        <Button title="Add New" onPress={() => openEditor()} disabled={(moods?.length || 0) >= 10} />
+    <ScreenContainer scroll>
+      <ScreenHeader title="Moods" action={{ icon: 'plus', onPress: () => openEditor() }} />
+      <View className="px-screen">
+        {moods && moods.length === 0 ? (
+          <EmptyState
+            icon="droplet"
+            title="No moods yet"
+            message="Add moods to start tracking your days."
+            action={{ title: 'Add a mood', onPress: () => openEditor() }}
+          />
+        ) : (
+          moods?.map((mood) => (
+            <Card key={mood.id} className="flex-row items-center p-4 mb-2.5">
+              <View style={{ backgroundColor: mood.colorHex }} className="w-6 h-6 rounded-full mr-3" />
+              <Text className="text-title3 mr-2">{mood.icon}</Text>
+              <Text className="flex-1 text-body font-medium text-text" numberOfLines={1}>
+                {mood.label}
+              </Text>
+              <PressableScale onPress={() => openEditor(mood)} haptic className="p-2 mr-1">
+                <IconSymbol name="edit-2" size={18} color={colors.textMuted} />
+              </PressableScale>
+              <PressableScale onPress={() => archiveMood(mood.id, mood.label)} haptic className="p-2">
+                <IconSymbol name="archive" size={18} color={colors.danger} />
+              </PressableScale>
+            </Card>
+          ))
+        )}
       </View>
-
-      {moods?.map(mood => (
-         <View key={mood.id} className="flex-row items-center justify-between bg-white dark:bg-gray-800 p-4 rounded-xl mb-2">
-            <View className="flex-row items-center">
-               <View style={{ backgroundColor: mood.colorHex, width: 24, height: 24, borderRadius: 12, marginRight: 8 }} />
-               <Text className="text-xl mr-2">{mood.icon}</Text>
-               <Text className="text-lg text-black dark:text-white">{mood.label}</Text>
-            </View>
-            <View className="flex-row">
-               <TouchableOpacity className="mr-4" onPress={() => openEditor(mood)}><Text className="text-blue-500">Edit</Text></TouchableOpacity>
-               <TouchableOpacity onPress={() => archiveMood(mood.id, mood.label)}><Text className="text-red-500">Archive</Text></TouchableOpacity>
-            </View>
-         </View>
-      ))}
-    </ScrollView>
+    </ScreenContainer>
   );
 }

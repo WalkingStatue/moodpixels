@@ -1,18 +1,38 @@
-import { View, Text, Button, TouchableOpacity, ScrollView, TextInput, Alert } from 'react-native';
+import { View, Text, ScrollView, TextInput } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { useState, useEffect } from 'react';
 import * as Haptics from 'expo-haptics';
+import { MoodPill } from '../../components/MoodPill';
+import { Button } from '../../components/Button';
+import { PressableScale } from '../../components/PressableScale';
+import { IconSymbol } from '../../components/IconSymbol';
+import { LoadingState } from '../../components/LoadingState';
+import { useToast } from '../../components/Toast';
+import { useThemeColors } from '../../lib/theme';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function formatDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return `${WEEKDAYS[dt.getDay()]}, ${d} ${MONTHS[m - 1]} ${y}`;
+}
 
 export default function DayDetailScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
+  const toast = useToast();
 
   const { data: moods } = useLiveQuery(
-    db.select().from(moodDefinitions).where(eq(moodDefinitions.isArchived, false))
+    db.select().from(moodDefinitions).where(eq(moodDefinitions.isArchived, false)).orderBy(moodDefinitions.sortOrder),
   );
 
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
@@ -28,8 +48,7 @@ export default function DayDetailScreen() {
           .from(dayEntryMoods)
           .where(eq(dayEntryMoods.dayEntryDate, date))
           .orderBy(dayEntryMoods.loggedOrder);
-
-        setSelectedMoods(entryMoods.map(em => em.moodId));
+        setSelectedMoods(entryMoods.map((em) => em.moodId));
       }
     }
     loadExisting();
@@ -37,89 +56,91 @@ export default function DayDetailScreen() {
 
   const toggleMood = (id: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    setSelectedMoods(prev =>
-      prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]
-    );
+    setSelectedMoods((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
   };
 
   const handleSave = async () => {
     if (selectedMoods.length === 0) {
-      Alert.alert("Please select at least one mood.");
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      toast.error('Pick at least one mood');
       return;
     }
-
     try {
       const now = new Date().toISOString();
+      await db
+        .insert(dayEntries)
+        .values({ date, note, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({ target: dayEntries.date, set: { note, updatedAt: now } });
 
-      // Upsert entry
-      await db.insert(dayEntries).values({
-        date,
-        note,
-        createdAt: now,
-        updatedAt: now
-      }).onConflictDoUpdate({
-        target: dayEntries.date,
-        set: { note, updatedAt: now }
-      });
-
-      // Clear old moods
       await db.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date));
-
-      // Insert new moods
-      if (selectedMoods.length > 0) {
-         await db.insert(dayEntryMoods).values(
-          selectedMoods.map((moodId, index) => ({
-            dayEntryDate: date,
-            moodId,
-            loggedOrder: index
-          }))
-        );
-      }
-
+      await db.insert(dayEntryMoods).values(
+        selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })),
+      );
       router.back();
     } catch (e) {
-      Alert.alert("Error saving entry");
       console.error(e);
+      toast.error('Could not save entry');
     }
   };
 
-  return (
-    <View className="flex-1 p-4 bg-cream dark:bg-navy mt-4">
-      <Text className="text-2xl font-bold mb-4 text-black dark:text-white text-center">{date}</Text>
+  if (!moods) return <LoadingState />;
 
-      <Text className="text-lg font-semibold mb-2 text-black dark:text-white">How was your day?</Text>
-      <View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="py-2 flex-row mb-6">
-          {moods?.map(mood => {
-            const isSelected = selectedMoods.includes(mood.id);
-            return (
-              <TouchableOpacity
-                key={mood.id}
-                onPress={() => toggleMood(mood.id)}
-                style={{ backgroundColor: isSelected ? mood.colorHex : 'transparent', borderColor: mood.colorHex, borderWidth: 2 }}
-                className="rounded-full px-4 py-2 mr-2 flex-row items-center justify-center"
-              >
-                <Text className="text-xl mr-1">{mood.icon}</Text>
-                <Text className={`font-semibold ${isSelected ? 'text-white' : 'text-black dark:text-white'}`}>{mood.label}</Text>
-              </TouchableOpacity>
-            )
-          })}
-        </ScrollView>
+  return (
+    <View className="flex-1 bg-background" style={{ paddingBottom: insets.bottom }}>
+      {/* Sheet handle */}
+      <View className="items-center pt-2.5 pb-1">
+        <View className="w-10 h-1 rounded-full bg-border" />
       </View>
 
-      <Text className="text-lg font-semibold mb-2 text-black dark:text-white">Note (optional)</Text>
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        maxLength={100}
-        placeholder="Short note (max 100 chars)..."
-        placeholderTextColor="gray"
-        className="bg-white dark:bg-gray-800 p-4 rounded-xl text-black dark:text-white mb-8 border border-gray-200 dark:border-gray-700"
-      />
+      {/* Header */}
+      <View className="flex-row items-center px-screen py-2">
+        <View className="flex-1">
+          <Text className="text-title3 font-bold text-text">{date ? formatDate(date) : ''}</Text>
+          <Text className="text-footnote text-textMuted">How was your day?</Text>
+        </View>
+        <PressableScale onPress={() => router.back()} haptic className="p-2 -mr-1 rounded-full">
+          <IconSymbol name="x" size={24} color={colors.textMuted} />
+        </PressableScale>
+      </View>
 
-      <View className="flex-row justify-end space-x-4">
-        <Button title="Cancel" color="gray" onPress={() => router.back()} />
-        <Button title="Save" onPress={handleSave} />
+      <ScrollView className="px-screen" showsVerticalScrollIndicator={false}>
+        <View className="flex-row flex-wrap" style={{ marginTop: 8 }}>
+          {moods.map((mood) => (
+            <View key={mood.id} className="mb-2">
+              <MoodPill
+                label={mood.label}
+                emoji={mood.icon}
+                colorHex={mood.colorHex}
+                selected={selectedMoods.includes(mood.id)}
+                onPress={() => toggleMood(mood.id)}
+              />
+            </View>
+          ))}
+        </View>
+
+        <Text className="text-caption font-semibold uppercase tracking-wide text-textMuted mb-2 mt-6">
+          Note
+        </Text>
+        <TextInput
+          value={note}
+          onChangeText={setNote}
+          maxLength={100}
+          multiline
+          placeholder="A short note about today…"
+          placeholderTextColor={colors.textFaint}
+          className="bg-surfaceAlt border border-border rounded-md px-4 py-3.5 text-body text-text min-h-[80px]"
+          style={{ textAlignVertical: 'top' }}
+        />
+        <Text className="text-caption text-textMuted text-right mt-1">{note.length}/100</Text>
+      </ScrollView>
+
+      <View className="px-screen pt-2 flex-row" style={{ gap: 12 }}>
+        <View className="flex-1">
+          <Button title="Cancel" variant="secondary" fullWidth onPress={() => router.back()} />
+        </View>
+        <View className="flex-1">
+          <Button title="Save" leftIcon="check" fullWidth onPress={handleSave} />
+        </View>
       </View>
     </View>
   );
