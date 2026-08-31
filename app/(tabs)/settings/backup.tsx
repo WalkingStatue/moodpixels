@@ -1,11 +1,23 @@
-import { View, Text, Button, Alert } from 'react-native';
+import { View, Text } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { db } from '../../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../../db/schema';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { Card } from '../../../components/Card';
+import { Button } from '../../../components/Button';
+import { SectionLabel } from '../../../components/SectionLabel';
+import { useToast } from '../../../components/Toast';
 
 export default function BackupScreen() {
+  const router = useRouter();
+  const toast = useToast();
+  const [importing, setImporting] = useState(false);
+
   const exportData = async () => {
     try {
       const data = {
@@ -23,10 +35,10 @@ export default function BackupScreen() {
       if (isAvailable) {
         await Sharing.shareAsync(file.uri);
       } else {
-        Alert.alert("Sharing not available");
+        toast.error('Sharing not available');
       }
     } catch (e) {
-      Alert.alert("Export failed");
+      toast.error('Export failed');
     }
   };
 
@@ -34,52 +46,69 @@ export default function BackupScreen() {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: 'application/json' });
       if (!result.canceled && result.assets && result.assets.length > 0) {
+        setImporting(true);
         const fileContent = await new File(result.assets[0].uri).text();
         const data = JSON.parse(fileContent);
 
         if (!data.moods || !data.entries || !data.entryMoods) {
-           Alert.alert("Invalid backup file");
-           return;
+          toast.error('Invalid backup file');
+          return;
         }
 
-        // Insert/Merge Logic
         await db.transaction(async (tx) => {
-           for (const mood of data.moods) {
-              await tx.insert(moodDefinitions).values(mood).onConflictDoUpdate({
-                  target: moodDefinitions.id,
-                  set: mood
-              });
-           }
-           for (const entry of data.entries) {
-              await tx.insert(dayEntries).values(entry).onConflictDoUpdate({
-                  target: dayEntries.date,
-                  set: entry
-              });
-           }
-           for (const em of data.entryMoods) {
-               try {
-                  await tx.insert(dayEntryMoods).values(em).onConflictDoNothing();
-               } catch(e) { } // Ignore if exists
-           }
+          for (const mood of data.moods) {
+            await tx.insert(moodDefinitions).values(mood).onConflictDoUpdate({
+              target: moodDefinitions.id,
+              set: mood,
+            });
+          }
+          for (const entry of data.entries) {
+            await tx.insert(dayEntries).values(entry).onConflictDoUpdate({
+              target: dayEntries.date,
+              set: entry,
+            });
+          }
+          for (const em of data.entryMoods) {
+            await tx.insert(dayEntryMoods).values(em).onConflictDoNothing();
+          }
         });
 
-        Alert.alert("Import successful");
+        toast.success('Import successful');
       }
     } catch (e) {
       console.error(e);
-      Alert.alert("Import failed");
+      toast.error('Import failed');
+    } finally {
+      setImporting(false);
     }
   };
 
   return (
-    <View className="flex-1 items-center justify-center bg-cream dark:bg-navy p-4">
-      <Text className="text-xl text-black dark:text-white mb-6">Data Backup & Restore</Text>
-      <View className="w-full space-y-4 mb-4">
-        <Button title="Export Data to JSON" onPress={exportData} />
+    <ScreenContainer scroll>
+      <ScreenHeader title="Backup" compact onBack={() => router.back()} />
+      <View className="px-screen">
+        <Text className="text-footnote text-textMuted mb-2">
+          Export your moods and entries to a JSON file you can save or move to another device,
+          then restore it here anytime.
+        </Text>
+
+        <SectionLabel>Export</SectionLabel>
+        <Card className="p-4">
+          <Button title="Export data to JSON" leftIcon="upload" variant="secondary" fullWidth onPress={exportData} />
+        </Card>
+
+        <SectionLabel>Restore</SectionLabel>
+        <Card className="p-4">
+          <Button
+            title="Import from JSON"
+            leftIcon="download"
+            variant="secondary"
+            fullWidth
+            loading={importing}
+            onPress={importData}
+          />
+        </Card>
       </View>
-      <View className="w-full space-y-4 mt-4">
-        <Button title="Import Data from JSON" onPress={importData} />
-      </View>
-    </View>
+    </ScreenContainer>
   );
 }

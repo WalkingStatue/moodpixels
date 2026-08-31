@@ -1,18 +1,25 @@
-import { View, Text, Switch, AppState } from 'react-native';
+import { View, Text } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { Card } from '../../../components/Card';
+import { ListRow } from '../../../components/ListRow';
+import { Toggle } from '../../../components/Toggle';
+import { useToast } from '../../../components/Toast';
 
 const APP_LOCK_KEY = 'moodpixels_app_lock';
 
 export default function AppLockScreen() {
+  const router = useRouter();
+  const toast = useToast();
   const [isLocked, setIsLocked] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem(APP_LOCK_KEY).then(val => {
-      if (val === 'true') {
-        setIsLocked(true);
-      }
+    AsyncStorage.getItem(APP_LOCK_KEY).then((val) => {
+      if (val === 'true') setIsLocked(true);
     });
   }, []);
 
@@ -30,7 +37,7 @@ export default function AppLockScreen() {
           await AsyncStorage.setItem(APP_LOCK_KEY, 'true');
         }
       } else {
-        alert("Biometrics not available or not enrolled.");
+        toast.error('Biometrics not available or not enrolled');
       }
     } else {
       setIsLocked(false);
@@ -39,12 +46,24 @@ export default function AppLockScreen() {
   };
 
   return (
-    <View className="flex-1 items-center justify-center bg-cream dark:bg-navy p-4">
-      <Text className="text-xl text-black dark:text-white mb-4">App Lock</Text>
-      <View className="flex-row items-center justify-between w-full max-w-xs bg-white dark:bg-gray-800 p-4 rounded-xl">
-        <Text className="text-black dark:text-white">Require authentication</Text>
-        <Switch value={isLocked} onValueChange={toggleLock} />
+    <ScreenContainer scroll>
+      <ScreenHeader title="App Lock" compact onBack={() => router.back()} />
+      <View className="px-screen">
+        <Card className="overflow-hidden">
+          <ListRow
+            icon="lock"
+            label="Require authentication"
+            sublabel="Ask for biometrics on open"
+            showChevron={false}
+            trailing={<Toggle value={isLocked} onValueChange={toggleLock} />}
+            last
+          />
+        </Card>
+        <Text className="text-caption text-textMuted mt-3 px-1">
+          When enabled, MoodPixels asks for your fingerprint or face to unlock each time you open
+          or return to the app.
+        </Text>
       </View>
-    </View>
+    </ScreenContainer>
   );
 }

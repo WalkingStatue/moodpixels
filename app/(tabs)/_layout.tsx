@@ -1,11 +1,43 @@
 import { Tabs } from 'expo-router';
+import { IconSymbol } from '../../components/IconSymbol';
+import { useThemeColors } from '../../lib/theme';
 
 export default function TabLayout() {
+  const colors = useThemeColors();
   return (
-    <Tabs>
-      <Tabs.Screen name="index" options={{ title: 'Grid' }} />
-      <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.accent,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+        },
+        tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11 },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Grid',
+          tabBarIcon: ({ color, size }) => <IconSymbol name="grid" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="stats"
+        options={{
+          title: 'Stats',
+          tabBarIcon: ({ color, size }) => <IconSymbol name="bar-chart-2" size={size} color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Settings',
+          tabBarIcon: ({ color, size }) => <IconSymbol name="settings" size={size} color={color} />,
+        }}
+      />
     </Tabs>
   );
 }

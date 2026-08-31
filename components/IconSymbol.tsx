@@ -1,3 +1,4 @@
+import { ColorValue } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemeColors } from '../lib/theme';
 
@@ -7,7 +8,7 @@ type Props = {
   name: IconName;
   size?: number;
   /** Overrides the default themed text color. */
-  color?: string;
+  color?: ColorValue;
 };
 
 /**
