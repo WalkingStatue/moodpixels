@@ -1,3 +1,44 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/*
+ * Semantic design tokens (Modern Minimal).
+ * Values are raw R G B channel triplets so Tailwind's
+ * `rgb(var(--x) / <alpha-value>)` pattern enables opacity utilities
+ * (e.g. bg-surface/80). Keep these in sync with lib/theme.ts, which
+ * mirrors the same hex values for JS consumers (charts, tab bar, gradients).
+ */
+@layer base {
+  :root {
+    --background: 249 246 240;      /* #F9F6F0 warm neutral base */
+    --surface: 255 255 255;         /* #FFFFFF cards / rows */
+    --surface-alt: 244 244 245;     /* #F4F4F5 inputs / subtle fills */
+    --border: 228 228 231;          /* #E4E4E7 hairline dividers */
+    --text: 24 24 27;               /* #18181B near-black */
+    --text-muted: 113 113 122;      /* #71717A */
+    --text-faint: 161 161 170;      /* #A1A1AA placeholders */
+    --accent: 32 138 239;           /* #208AEF single accent */
+    --accent-contrast: 255 255 255; /* on-accent text/icon */
+    --danger: 220 38 38;            /* #DC2626 */
+    --success: 22 163 74;           /* #16A34A */
+    --overlay: 0 0 0;               /* scrims (used with /40 etc.) */
+    --grid-empty: 228 228 231;      /* empty past cell */
+  }
+
+  .dark {
+    --background: 12 12 14;          /* #0C0C0E true dark */
+    --surface: 24 24 27;            /* #18181B */
+    --surface-alt: 39 39 42;        /* #27272A */
+    --border: 39 39 42;             /* #27272A */
+    --text: 244 244 245;           /* #F4F4F5 */
+    --text-muted: 161 161 170;      /* #A1A1AA */
+    --text-faint: 113 113 122;      /* #71717A */
+    --accent: 56 152 255;          /* #3898FF brighter for dark */
+    --accent-contrast: 12 12 14;    /* #0C0C0E */
+    --danger: 248 113 113;          /* #F87171 */
+    --success: 74 222 128;          /* #4ADE80 */
+    --overlay: 0 0 0;
+    --grid-empty: 39 39 42;         /* #27272A */
+  }
+}
