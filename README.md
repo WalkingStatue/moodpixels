@@ -1,56 +1,51 @@
-# Welcome to your Expo app 👋
+# MoodPixels 🎨
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A local-first **"year in pixels"** mood tracker built with Expo. Each day is a
+colored cell in a 12-month grid — tap a day to log how you felt (one or more
+moods + a short note) and watch your year fill in. Everything lives on your
+device; there is no account and no server.
 
-## Get started
+## Features
+- **Pixel grid** — your whole year at a glance, one color per day.
+- **Multiple moods per day** with a note, fully customizable (color, emoji, label).
+- **Insights** — mood frequency chart, current/longest logging streaks, month summaries.
+- **Daily reminder**, **biometric app lock**, and **JSON backup / restore**.
+- **Light & dark** themes that follow your system.
+- 100% offline — local SQLite storage.
 
-1. Install dependencies
+## Tech
+Expo SDK 57 · React Native 0.86 · expo-router · NativeWind v4 · Reanimated 4 ·
+Drizzle ORM + expo-sqlite (`useLiveQuery`) · react-native-gifted-charts.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## Getting started
 ```bash
-npm run reset-project
+npm install            # uses .npmrc (legacy-peer-deps) for React 19 peers
+npx expo start --dev-client
+```
+MoodPixels uses native modules (SQLite, biometrics, notifications), so it runs in a
+**development build**, not Expo Go.
+
+- **Run on a device (build the dev client):** `npx expo run:android`
+- **Day-to-day:** `npx expo start --dev-client` — JS/UI edits hot-reload over Wi-Fi.
+- **Standalone app (no laptop needed):** `npx expo run:android --variant release`
+- **Cloud build:** `npx eas-cli build --profile preview --platform android`
+
+## Project layout
+```
+app/              expo-router routes (tabs: grid, stats, settings; day/[date] modal)
+components/       shared UI library (Button, Card, ListRow, ScreenHeader, …)
+lib/              theme tokens, color helpers, streak logic
+db/               Drizzle schema, client, migrations
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Scripts
+| Command | Description |
+|---|---|
+| `npm test` | Jest unit tests |
+| `npx tsc --noEmit` | TypeScript typecheck |
+| `npm run lint` | Expo lint |
 
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Contributing
+Branch flow: `feature/*` → `dev` → `preview` → `staging` → `main`. CI runs typecheck
++ tests on PRs; EAS Workflows build each environment branch. See `CLAUDE.md` for the
+full architecture, design-system, and environment notes.

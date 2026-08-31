@@ -1,12 +1,11 @@
 import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
 
 type Props = Omit<PressableProps, 'style'> & {
   className?: string;
   /** Applied to the scaling inner view (e.g. dynamic mood background/border). */
   style?: StyleProp<ViewStyle>;
-  /** Fire a light selection haptic on press. */
+  /** Deprecated no-op: haptics are disabled app-wide. */
   haptic?: boolean;
   /** How far the element scales down while pressed (default 0.96). */
   activeScale?: number;
@@ -26,6 +25,7 @@ export function PressableScale({
   onPress,
   children,
   disabled,
+  haptic: _haptic,
   ...rest
 }: Props) {
   const scale = useSharedValue(1);
@@ -42,7 +42,6 @@ export function PressableScale({
         scale.value = withSpring(1, { damping: 18, stiffness: 320 });
       }}
       onPress={(e) => {
-        if (haptic) Haptics.selectionAsync();
         onPress?.(e);
       }}
       {...rest}

@@ -1,5 +1,6 @@
 import "react-native-get-random-values";
 import { Stack } from 'expo-router';
+import { ThemeProvider, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { useAppMigrations } from '../db/migrations';
 import { View, Text, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -184,13 +185,28 @@ function RootContent() {
     );
   }
 
+  const base = colorScheme === 'dark' ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+      primary: colors.accent,
+    },
+  };
+
   return (
-    <View className="flex-1 bg-background">
-      {statusBar}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
-      </Stack>
-    </View>
+    <ThemeProvider value={navTheme}>
+      <View className="flex-1 bg-background">
+        {statusBar}
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
+        </Stack>
+      </View>
+    </ThemeProvider>
   );
 }

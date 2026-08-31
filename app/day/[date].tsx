@@ -6,7 +6,7 @@ import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
 import { eq } from 'drizzle-orm';
 import { useState, useEffect } from 'react';
-import * as Haptics from 'expo-haptics';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { MoodPill } from '../../components/MoodPill';
 import { Button } from '../../components/Button';
 import { PressableScale } from '../../components/PressableScale';
@@ -55,13 +55,11 @@ export default function DayDetailScreen() {
   }, [date]);
 
   const toggleMood = (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedMoods((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
   };
 
   const handleSave = async () => {
     if (selectedMoods.length === 0) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       toast.error('Pick at least one mood');
       return;
     }
@@ -105,8 +103,8 @@ export default function DayDetailScreen() {
 
       <ScrollView className="px-screen" showsVerticalScrollIndicator={false}>
         <View className="flex-row flex-wrap" style={{ marginTop: 8 }}>
-          {moods.map((mood) => (
-            <View key={mood.id} className="mb-2">
+          {moods.map((mood, i) => (
+            <Animated.View key={mood.id} entering={FadeInDown.delay(i * 30).springify().damping(18)} className="mb-2">
               <MoodPill
                 label={mood.label}
                 emoji={mood.icon}
@@ -114,7 +112,7 @@ export default function DayDetailScreen() {
                 selected={selectedMoods.includes(mood.id)}
                 onPress={() => toggleMood(mood.id)}
               />
-            </View>
+            </Animated.View>
           ))}
         </View>
 
