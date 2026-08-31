@@ -9,15 +9,17 @@ export default function ReminderScreen() {
   }, []);
 
   const scheduleReminder = async () => {
+    // Cancel any existing reminders first so we don't stack duplicates.
+    await Notifications.cancelAllScheduledNotificationsAsync();
     await Notifications.scheduleNotificationAsync({
       content: {
         title: "How was your day?",
         body: 'Tap to log your mood for today.',
       },
       trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
         hour: 21,
         minute: 0,
-        repeats: true,
       },
     });
     Alert.alert("Reminder set for 9:00 PM daily");

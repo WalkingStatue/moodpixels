@@ -1,7 +1,7 @@
 import { View, Text, Button, Alert } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
 
@@ -14,12 +14,14 @@ export default function BackupScreen() {
         entryMoods: await db.select().from(dayEntryMoods),
       };
 
-      const fileUri = FileSystem.documentDirectory + 'moodpixels_backup.json';
-      await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(data));
+      const file = new File(Paths.document, 'moodpixels_backup.json');
+      if (file.exists) file.delete();
+      file.create();
+      file.write(JSON.stringify(data));
 
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
-        await Sharing.shareAsync(fileUri);
+        await Sharing.shareAsync(file.uri);
       } else {
         Alert.alert("Sharing not available");
       }
@@ -32,8 +34,7 @@ export default function BackupScreen() {
     try {
       const result = await DocumentPicker.getDocumentAsync({ type: 'application/json' });
       if (!result.canceled && result.assets && result.assets.length > 0) {
-        const fileUri = result.assets[0].uri;
-        const fileContent = await FileSystem.readAsStringAsync(fileUri);
+        const fileContent = await new File(result.assets[0].uri).text();
         const data = JSON.parse(fileContent);
 
         if (!data.moods || !data.entries || !data.entryMoods) {

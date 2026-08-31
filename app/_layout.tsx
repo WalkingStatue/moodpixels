@@ -1,7 +1,7 @@
 import "react-native-get-random-values";
 import { Stack } from 'expo-router';
 import { useAppMigrations } from '../db/migrations';
-import { Text, View, AppState } from 'react-native';
+import { Text, View, AppState, TouchableOpacity } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -13,7 +13,8 @@ import '../global/global.css';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: false,
     shouldSetBadge: false,
   }),
@@ -37,6 +38,12 @@ export default function RootLayout() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const appState = useRef(AppState.currentState);
+
+  const authenticate = async (promptMessage: string) => {
+    const result = await LocalAuthentication.authenticateAsync({ promptMessage });
+    setIsAuthenticated(result.success);
+    return result.success;
+  };
 
   useEffect(() => {
     async function seedAndLock() {
@@ -68,14 +75,7 @@ export default function RootLayout() {
       // App Lock
       const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
       if (lockVal === 'true') {
-         const result = await LocalAuthentication.authenticateAsync({
-            promptMessage: 'Authenticate to access MoodPixels',
-         });
-         if (result.success) {
-            setIsAuthenticated(true);
-         } else {
-            setIsAuthenticated(false); // They must authenticate
-         }
+         await authenticate('Authenticate to access MoodPixels');
       } else {
          setIsAuthenticated(true);
       }
@@ -91,12 +91,7 @@ export default function RootLayout() {
         const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
         if (lockVal === 'true') {
            setIsAuthenticated(false); // Require re-auth on foreground
-           const result = await LocalAuthentication.authenticateAsync({
-              promptMessage: 'Authenticate to resume MoodPixels',
-           });
-           if (result.success) {
-              setIsAuthenticated(true);
-           }
+           await authenticate('Authenticate to resume MoodPixels');
         }
       }
       appState.current = nextAppState;
@@ -127,7 +122,13 @@ export default function RootLayout() {
   if (!isAuthenticated) {
      return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9F6F0' }}>
-        <Text style={{ fontSize: 18 }}>App is Locked.</Text>
+        <Text style={{ fontSize: 18, marginBottom: 24 }}>App is Locked.</Text>
+        <TouchableOpacity
+          onPress={() => authenticate('Authenticate to access MoodPixels')}
+          style={{ backgroundColor: '#208AEF', paddingHorizontal: 32, paddingVertical: 12, borderRadius: 12 }}
+        >
+          <Text style={{ color: 'white', fontSize: 16, fontWeight: '600' }}>Unlock</Text>
+        </TouchableOpacity>
       </View>
     );
   }

@@ -1,0 +1,33 @@
+name: CI
+
+# Runs on PRs targeting any environment branch, and on direct pushes to them.
+# Keeps every promotion (feature -> dev -> preview -> staging -> main) gated on
+# a green typecheck + test run. This job is free (no EAS involved).
+on:
+  pull_request:
+    branches: [dev, preview, staging, main]
+  push:
+    branches: [dev, preview, staging, main]
+
+jobs:
+  test:
+    name: Typecheck & unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # .npmrc pins legacy-peer-deps=true, so this resolves the React 19 /
+      # testing-library peer conflict the same way locally and in CI.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+
+      - name: Run tests
+        run: npm test -- --ci

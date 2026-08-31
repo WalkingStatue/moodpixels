@@ -60,8 +60,21 @@ export default function MoodsScreen() {
     setEditingId(null);
   };
 
-  const archiveMood = async (id: string) => {
-     await db.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, id));
+  const archiveMood = (id: string, label: string) => {
+     Alert.alert(
+       'Archive mood?',
+       `"${label}" will be hidden from new entries. Days already logged with it keep their color.`,
+       [
+         { text: 'Cancel', style: 'cancel' },
+         {
+           text: 'Archive',
+           style: 'destructive',
+           onPress: async () => {
+             await db.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, id));
+           },
+         },
+       ]
+     );
   };
 
   if (editingId) {
@@ -119,7 +132,7 @@ export default function MoodsScreen() {
             </View>
             <View className="flex-row">
                <TouchableOpacity className="mr-4" onPress={() => openEditor(mood)}><Text className="text-blue-500">Edit</Text></TouchableOpacity>
-               <TouchableOpacity onPress={() => archiveMood(mood.id)}><Text className="text-red-500">Archive</Text></TouchableOpacity>
+               <TouchableOpacity onPress={() => archiveMood(mood.id, mood.label)}><Text className="text-red-500">Archive</Text></TouchableOpacity>
             </View>
          </View>
       ))}

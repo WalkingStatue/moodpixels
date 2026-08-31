@@ -5,6 +5,7 @@ import { db } from '../../db/db';
 import { dayEntries, dayEntryMoods, moodDefinitions } from '../../db/schema';
 import { sql, eq } from 'drizzle-orm';
 import { useMemo } from 'react';
+import { computeStreaks, todayStr } from '../../lib/streaks';
 
 export default function StatsScreen() {
 
@@ -39,38 +40,10 @@ export default function StatsScreen() {
     db.select({ date: dayEntries.date }).from(dayEntries).orderBy(dayEntries.date)
   );
 
-  const streaks = useMemo(() => {
-    if (!datesData || datesData.length === 0) return { current: 0, longest: 0 };
-
-    let current = 1;
-    let longest = 1;
-    let maxSoFar = 1;
-
-    for (let i = 1; i < datesData.length; i++) {
-      const prev = new Date(datesData[i-1].date);
-      const curr = new Date(datesData[i].date);
-      const diffTime = Math.abs(curr.getTime() - prev.getTime());
-      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-      if (diffDays === 1) {
-        current++;
-        maxSoFar = Math.max(maxSoFar, current);
-      } else {
-        current = 1;
-      }
-    }
-
-      const d = new Date();
-  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const lastLogDate = datesData[datesData.length - 1].date;
-    const diffToToday = Math.ceil(Math.abs(new Date(today).getTime() - new Date(lastLogDate).getTime()) / (1000 * 60 * 60 * 24));
-
-    if (diffToToday > 1) {
-        current = 0;
-    }
-
-    return { current, longest: maxSoFar };
-  }, [datesData]);
+  const streaks = useMemo(
+    () => computeStreaks(datesData?.map(d => d.date) ?? [], todayStr()),
+    [datesData]
+  );
 
   // Aggregate by month for Month Summary Row
   const { data: entriesData } = useLiveQuery(
