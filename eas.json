@@ -20,11 +20,9 @@
       "autoIncrement": true
     },
     "production": {
+      "distribution": "internal",
       "channel": "production",
       "autoIncrement": true
     }
-  },
-  "submit": {
-    "production": {}
   }
 }

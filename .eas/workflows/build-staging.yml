@@ -1,0 +1,15 @@
+# Auto-builds a release-candidate build when `staging` is pushed.
+name: Build staging
+
+on:
+  push:
+    branches:
+      - staging
+
+jobs:
+  build_android:
+    name: Android · staging
+    type: build
+    params:
+      platform: android
+      profile: staging

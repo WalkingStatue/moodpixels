@@ -1,0 +1,29 @@
+# Production build pipeline: builds a release build from `main`.
+#
+# Internal-testing only for now (no Google Play Developer account yet), so
+# this just produces an installable internal-distribution APK — there is no
+# store submission. When you later get a Play Developer account ($25 one-time)
+# and want automated store releases, add a `submit` job here, e.g.:
+#
+#   submit:
+#     type: submit
+#     needs: [build]
+#     params:
+#       build_id: ${{ needs.build.outputs.build_id }}
+#       profile: production
+#
+# ...after configuring Play credentials once via `eas credentials`.
+name: Build production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    name: Android · production build
+    type: build
+    params:
+      platform: android
+      profile: production
