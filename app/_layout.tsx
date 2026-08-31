@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useAppMigrations } from '../db/migrations';
 import { View, Text, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'nativewind';
 import {
@@ -55,7 +55,7 @@ const DEFAULT_MOODS = [
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
+      <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <ToastProvider>
           <RootContent />
         </ToastProvider>
