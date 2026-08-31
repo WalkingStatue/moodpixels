@@ -1,7 +1,19 @@
 import "react-native-get-random-values";
 import { Stack } from 'expo-router';
 import { useAppMigrations } from '../db/migrations';
-import { Text, View, AppState, TouchableOpacity } from 'react-native';
+import { View, Text, AppState } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
+import { useColorScheme } from 'nativewind';
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -9,7 +21,14 @@ import { useEffect, useState, useRef } from 'react';
 import { db } from '../db/db';
 import { moodDefinitions } from '../db/schema';
 import { v4 as uuidv4 } from 'uuid';
+import { ToastProvider } from '../components/Toast';
+import { LoadingState } from '../components/LoadingState';
+import { Button } from '../components/Button';
+import { IconSymbol } from '../components/IconSymbol';
+import { useThemeColors } from '../lib/theme';
 import '../global/global.css';
+
+SplashScreen.preventAutoHideAsync();
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -34,7 +53,27 @@ const DEFAULT_MOODS = [
 ];
 
 export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <ToastProvider>
+          <RootContent />
+        </ToastProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
+  );
+}
+
+function RootContent() {
   const { success, error } = useAppMigrations();
+  const { colorScheme } = useColorScheme();
+  const colors = useThemeColors();
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const appState = useRef(AppState.currentState);
@@ -48,95 +87,110 @@ export default function RootLayout() {
   useEffect(() => {
     async function seedAndLock() {
       if (!success) return;
-
-      // Seeding Database
       try {
         const countRes = await db.select().from(moodDefinitions);
         if (countRes.length === 0) {
-           await db.transaction(async (tx) => {
-              for (let i = 0; i < DEFAULT_MOODS.length; i++) {
-                const m = DEFAULT_MOODS[i];
-                await tx.insert(moodDefinitions).values({
-                   id: uuidv4(),
-                   label: m.label,
-                   colorHex: m.colorHex,
-                   icon: m.icon,
-                   sortOrder: i,
-                   isDefault: true,
-                   isArchived: false,
-                });
-              }
-           });
+          await db.transaction(async (tx) => {
+            for (let i = 0; i < DEFAULT_MOODS.length; i++) {
+              const m = DEFAULT_MOODS[i];
+              await tx.insert(moodDefinitions).values({
+                id: uuidv4(),
+                label: m.label,
+                colorHex: m.colorHex,
+                icon: m.icon,
+                sortOrder: i,
+                isDefault: true,
+                isArchived: false,
+              });
+            }
+          });
         }
       } catch (e) {
-         console.error("Failed to seed db", e);
+        console.error('Failed to seed db', e);
       }
 
-      // App Lock
       const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
       if (lockVal === 'true') {
-         await authenticate('Authenticate to access MoodPixels');
+        await authenticate('Authenticate to access MoodPixels');
       } else {
-         setIsAuthenticated(true);
+        setIsAuthenticated(true);
       }
       setAuthChecked(true);
     }
-
     seedAndLock();
   }, [success]);
 
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', async nextAppState => {
+    const subscription = AppState.addEventListener('change', async (nextAppState) => {
       if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
         const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
         if (lockVal === 'true') {
-           setIsAuthenticated(false); // Require re-auth on foreground
-           await authenticate('Authenticate to resume MoodPixels');
+          setIsAuthenticated(false);
+          await authenticate('Authenticate to resume MoodPixels');
         }
       }
       appState.current = nextAppState;
     });
-
-    return () => {
-      subscription.remove();
-    };
+    return () => subscription.remove();
   }, []);
 
+  const ready = success && authChecked && fontsLoaded;
+
+  useEffect(() => {
+    if (ready || error) SplashScreen.hideAsync();
+  }, [ready, error]);
+
+  const statusBar = <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />;
 
   if (error) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text>Migration error: {error.message}</Text>
+      <View className="flex-1 bg-background items-center justify-center px-8">
+        {statusBar}
+        <View className="w-14 h-14 rounded-full bg-surfaceAlt items-center justify-center mb-4">
+          <IconSymbol name="alert-circle" size={26} color={colors.danger} />
+        </View>
+        <Text className="text-callout font-semibold text-text text-center">Something went wrong</Text>
+        <Text className="mt-1.5 text-footnote text-textMuted text-center">{error.message}</Text>
       </View>
     );
   }
 
-  if (!success || !authChecked) {
+  if (!ready) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <Text>Loading...</Text>
-      </View>
+      <>
+        {statusBar}
+        <LoadingState />
+      </>
     );
   }
 
   if (!isAuthenticated) {
-     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F9F6F0' }}>
-        <Text style={{ fontSize: 18, marginBottom: 24 }}>App is Locked.</Text>
-        <TouchableOpacity
+    return (
+      <View className="flex-1 bg-background items-center justify-center px-8">
+        {statusBar}
+        <View className="w-16 h-16 rounded-full bg-surfaceAlt items-center justify-center mb-5">
+          <IconSymbol name="lock" size={28} color={colors.textMuted} />
+        </View>
+        <Text className="text-title3 font-bold text-text mb-1">App Locked</Text>
+        <Text className="text-footnote text-textMuted mb-6 text-center">
+          Authenticate to access your moods.
+        </Text>
+        <Button
+          title="Unlock"
+          leftIcon="unlock"
           onPress={() => authenticate('Authenticate to access MoodPixels')}
-          style={{ backgroundColor: '#208AEF', paddingHorizontal: 32, paddingVertical: 12, borderRadius: 12 }}
-        >
-          <Text style={{ color: 'white', fontSize: 16, fontWeight: '600' }}>Unlock</Text>
-        </TouchableOpacity>
+        />
       </View>
     );
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
-    </Stack>
+    <View className="flex-1 bg-background">
+      {statusBar}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
+      </Stack>
+    </View>
   );
 }

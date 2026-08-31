@@ -26,7 +26,8 @@
     --grid-empty: 228 228 231;      /* empty past cell */
   }
 
-  .dark {
+  @media (prefers-color-scheme: dark) {
+   :root {
     --background: 12 12 14;          /* #0C0C0E true dark */
     --surface: 24 24 27;            /* #18181B */
     --surface-alt: 39 39 42;        /* #27272A */
@@ -40,5 +41,6 @@
     --success: 74 222 128;          /* #4ADE80 */
     --overlay: 0 0 0;
     --grid-empty: 39 39 42;         /* #27272A */
+   }
   }
 }
