@@ -2,8 +2,8 @@ import { View, Text, Button, Alert } from 'react-native';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
-import { db } from '../../db/db';
-import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
+import { db } from '../../../db/db';
+import { moodDefinitions, dayEntries, dayEntryMoods } from '../../../db/schema';
 
 export default function BackupScreen() {
   const exportData = async () => {

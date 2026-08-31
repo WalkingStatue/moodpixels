@@ -5,7 +5,7 @@ export default function TabLayout() {
     <Tabs>
       <Tabs.Screen name="index" options={{ title: 'Grid' }} />
       <Tabs.Screen name="stats" options={{ title: 'Stats' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', href: '/settings' }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings', headerShown: false }} />
     </Tabs>
   );
 }

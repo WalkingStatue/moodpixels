@@ -1,8 +1,8 @@
 import "react-native-get-random-values";
 import { View, Text, Button, TouchableOpacity, ScrollView, TextInput, Alert, StyleSheet } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { db } from '../../db/db';
-import { moodDefinitions } from '../../db/schema';
+import { db } from '../../../db/db';
+import { moodDefinitions } from '../../../db/schema';
 import { eq } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { useState } from 'react';
