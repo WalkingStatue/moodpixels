@@ -8,6 +8,7 @@ import { eq } from 'drizzle-orm';
 import { useState, useEffect } from 'react';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { MoodPill } from '../../components/MoodPill';
+import { labelToEmotion } from '../../components/MoodFace';
 import { Button } from '../../components/Button';
 import { PressableScale } from '../../components/PressableScale';
 import { IconSymbol } from '../../components/IconSymbol';
@@ -107,6 +108,7 @@ export default function DayDetailScreen() {
             <Animated.View key={mood.id} entering={FadeInDown.delay(i * 30).springify().damping(18)} className="mb-2">
               <MoodPill
                 label={mood.label}
+                emotion={labelToEmotion(mood.label)}
                 emoji={mood.icon}
                 colorHex={mood.colorHex}
                 selected={selectedMoods.includes(mood.id)}

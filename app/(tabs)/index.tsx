@@ -152,6 +152,16 @@ export default function HomeScreen() {
           </Text>
         )}
 
+        {/* DEV: MoodFace showcase link — remove before release */}
+        <View className="px-screen mt-4">
+          <PressableScale
+            onPress={() => router.push('/day/showcase' as any)}
+            className="bg-accent/10 border border-accent rounded-lg px-4 py-3 items-center"
+          >
+            <Text className="text-footnote font-semibold text-accent">DEV: Open MoodFace Showcase →</Text>
+          </PressableScale>
+        </View>
+
         {/* Legend */}
         <View className="px-screen mt-2">
           <SectionLabel>Legend</SectionLabel>

@@ -116,7 +116,11 @@ export default function MoodsScreen() {
 
           <SectionLabel>Color</SectionLabel>
           <Card className="p-4">
-            <ColorPicker style={{ width: '100%', gap: 16 }} value={color} onComplete={({ hex }) => setColor(hex)}>
+            <ColorPicker
+              style={{ width: '100%', gap: 16 }}
+              value={color}
+              onCompleteJS={({ hex }) => setColor(hex)}
+            >
               <Preview hideInitialColor />
               <Panel1 />
               <Swatches />
