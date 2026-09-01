@@ -1,7 +1,7 @@
 import "react-native-get-random-values";
 import { Stack } from 'expo-router';
 import { useAppMigrations } from '../db/migrations';
-import { View, Text, AppState } from 'react-native';
+import { View, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
@@ -18,10 +18,9 @@ import * as Notifications from 'expo-notifications';
 import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
-import { db } from '../db/db';
-import { moodDefinitions } from '../db/schema';
-import { v4 as uuidv4 } from 'uuid';
+import { syncDefaultMoods } from '../db/seed';
 import { ToastProvider } from '../components/Toast';
+import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
 import { Button } from '../components/Button';
 import { IconSymbol } from '../components/IconSymbol';
@@ -39,18 +38,6 @@ Notifications.setNotificationHandler({
   }),
 });
 
-const DEFAULT_MOODS = [
-  { label: 'Amazing', colorHex: '#E05A5A', icon: '🤩' },
-  { label: 'Good', colorHex: '#FFC0CB', icon: '🙂' },
-  { label: 'Productive', colorHex: '#8A2BE2', icon: '⚡' },
-  { label: 'Normal', colorHex: '#90EE90', icon: '😐' },
-  { label: 'Calm', colorHex: '#FFA500', icon: '🌿' },
-  { label: 'Stressed', colorHex: '#00FFFF', icon: '😣' },
-  { label: 'Annoyed', colorHex: '#FFFF00', icon: '😒' },
-  { label: 'Tired, Lazy', colorHex: '#ADD8E6', icon: '🥱' },
-  { label: 'Sick', colorHex: '#FFDAB9', icon: '🤒' },
-  { label: 'Horrible', colorHex: '#36454F', icon: '😞' },
-];
 
 export default function RootLayout() {
   return (
@@ -88,23 +75,7 @@ function RootContent() {
     async function seedAndLock() {
       if (!success) return;
       try {
-        const countRes = await db.select().from(moodDefinitions);
-        if (countRes.length === 0) {
-          await db.transaction(async (tx) => {
-            for (let i = 0; i < DEFAULT_MOODS.length; i++) {
-              const m = DEFAULT_MOODS[i];
-              await tx.insert(moodDefinitions).values({
-                id: uuidv4(),
-                label: m.label,
-                colorHex: m.colorHex,
-                icon: m.icon,
-                sortOrder: i,
-                isDefault: true,
-                isArchived: false,
-              });
-            }
-          });
-        }
+        await syncDefaultMoods();
       } catch (e) {
         console.error('Failed to seed db', e);
       }
@@ -146,11 +117,15 @@ function RootContent() {
     return (
       <View className="flex-1 bg-background items-center justify-center px-8">
         {statusBar}
-        <View className="w-14 h-14 rounded-full bg-surfaceAlt items-center justify-center mb-4">
+        <View className="w-14 h-14 rounded-full bg-dangerSoft items-center justify-center mb-4">
           <IconSymbol name="alert-circle" size={26} color={colors.danger} />
         </View>
-        <Text className="text-callout font-semibold text-text text-center">Something went wrong</Text>
-        <Text className="mt-1.5 text-footnote text-textMuted text-center">{error.message}</Text>
+        <AppText variant="callout" className="text-center">
+          Something went wrong
+        </AppText>
+        <AppText variant="footnote" color="text-textMuted" className="mt-1.5 text-center">
+          {error.message}
+        </AppText>
       </View>
     );
   }
@@ -168,13 +143,15 @@ function RootContent() {
     return (
       <View className="flex-1 bg-background items-center justify-center px-8">
         {statusBar}
-        <View className="w-16 h-16 rounded-full bg-surfaceAlt items-center justify-center mb-5">
-          <IconSymbol name="lock" size={28} color={colors.textMuted} />
+        <View className="w-16 h-16 rounded-full bg-accentSoft items-center justify-center mb-5">
+          <IconSymbol name="lock" size={28} color={colors.accent} />
         </View>
-        <Text className="text-title3 font-bold text-text mb-1">App Locked</Text>
-        <Text className="text-footnote text-textMuted mb-6 text-center">
+        <AppText variant="title3" className="mb-1">
+          App Locked
+        </AppText>
+        <AppText variant="footnote" color="text-textMuted" className="mb-6 text-center">
           Authenticate to access your moods.
-        </Text>
+        </AppText>
         <Button
           title="Unlock"
           leftIcon="unlock"

@@ -1,11 +1,22 @@
 import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
 
 type Props = Omit<PressableProps, 'style'> & {
+  /**
+   * Visual styling — applied to the INNER scaling view.
+   *
+   * Layout classes that must affect this element's position in its PARENT
+   * (`flex-1`, `w-1/2`, `absolute`, margins in a flex row) do NOT belong here:
+   * the parent lays out the outer Pressable, which is not what this styles.
+   * Use `containerClassName` for those.
+   */
   className?: string;
+  /** Layout styling for the outer Pressable — how the parent should size it. */
+  containerClassName?: string;
   /** Applied to the scaling inner view (e.g. dynamic mood background/border). */
   style?: StyleProp<ViewStyle>;
-  /** Deprecated no-op: haptics are disabled app-wide. */
+  /** Fire a light selection tick on press. */
   haptic?: boolean;
   /** How far the element scales down while pressed (default 0.96). */
   activeScale?: number;
@@ -15,17 +26,20 @@ type Props = Omit<PressableProps, 'style'> & {
 /**
  * Touchable that springs its child down slightly while pressed. The visual
  * styling (className) lives on the inner Animated.View so the whole box scales.
+ *
+ * Haptics fire on press (not press-in) so a cancelled drag stays silent, and
+ * failures are swallowed — a device with no vibrator must not break a tap.
  */
 export function PressableScale({
   className,
-  haptic,
+  containerClassName,
+  haptic = false,
   activeScale = 0.96,
   style,
   onPressIn,
   onPress,
   children,
   disabled,
-  haptic: _haptic,
   ...rest
 }: Props) {
   const scale = useSharedValue(1);
@@ -34,6 +48,7 @@ export function PressableScale({
   return (
     <Pressable
       disabled={disabled}
+      className={containerClassName}
       onPressIn={(e) => {
         scale.value = withSpring(activeScale, { damping: 18, stiffness: 320 });
         onPressIn?.(e);
@@ -42,6 +57,9 @@ export function PressableScale({
         scale.value = withSpring(1, { damping: 18, stiffness: 320 });
       }}
       onPress={(e) => {
+        if (haptic) {
+          Haptics.selectionAsync().catch(() => {});
+        }
         onPress?.(e);
       }}
       {...rest}

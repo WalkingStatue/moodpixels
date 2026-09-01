@@ -68,3 +68,47 @@ export function darkenColor(hex: string, amount = 30, saturate = 10): string {
   const [h, s, l] = hexToHSL(hex);
   return hslToHex(h, Math.min(100, s + saturate), Math.max(0, l - amount));
 }
+
+/**
+ * Lighten a hex color by raising lightness.
+ * @param hex      — base color
+ * @param amount   — lightness increase (0-100, default 20)
+ * @param saturate — saturation delta (default -6, i.e. slightly washed out)
+ */
+export function lightenColor(hex: string, amount = 20, saturate = -6): string {
+  const [h, s, l] = hexToHSL(hex);
+  return hslToHex(h, Math.max(0, Math.min(100, s + saturate)), Math.min(100, l + amount));
+}
+
+/**
+ * Linearly blend two hex colors in RGB space.
+ * @param t — 0 returns `a`, 1 returns `b`.
+ */
+export function mixColors(a: string, b: string, t: number): string {
+  const [ar, ag, ab] = hexToRgb(a);
+  const [br, bg, bb] = hexToRgb(b);
+  const k = Math.max(0, Math.min(1, t));
+  const ch = (x: number, y: number) => Math.round(x + (y - x) * k).toString(16).padStart(2, '0');
+  return `#${ch(ar, br)}${ch(ag, bg)}${ch(ab, bb)}`;
+}
+
+/** Convert a hex color to an `rgba()` string with the given alpha (0-1). */
+export function withAlpha(hex: string, alpha: number): string {
+  const [r, g, b] = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha))})`;
+}
+
+/**
+ * Force a color to a target lightness, keeping its hue and saturation.
+ *
+ * Unlike `darkenColor`/`lightenColor` this is ABSOLUTE, which is what overlay
+ * text needs: a relative shift produces wildly different contrast depending on
+ * how light the source color happened to be.
+ *
+ * @param minSaturation — floor the saturation so very washed-out colors still
+ *   read as themselves rather than as grey.
+ */
+export function withLightness(hex: string, lightness: number, minSaturation = 0): string {
+  const [h, s] = hexToHSL(hex);
+  return hslToHex(h, Math.max(minSaturation, s), Math.max(0, Math.min(100, lightness)));
+}

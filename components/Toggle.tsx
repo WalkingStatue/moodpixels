@@ -16,7 +16,7 @@ export function Toggle({ value, onValueChange, disabled }: Props) {
       onValueChange={onValueChange}
       disabled={disabled}
       trackColor={{ true: colors.accent, false: colors.border }}
-      thumbColor="#FFFFFF"
+      thumbColor={colors.surface}
       ios_backgroundColor={colors.border}
     />
   );

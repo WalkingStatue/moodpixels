@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AppText } from './AppText';
 import { IconSymbol, IconName } from './IconSymbol';
 import { useThemeColors } from '../lib/theme';
 
@@ -41,9 +42,20 @@ function ToastView({ toast }: { toast: ToastItem }) {
       pointerEvents="none"
       style={{ position: 'absolute', top: insets.top + 8, left: 16, right: 16 }}
     >
-      <View className="flex-row items-center bg-surface border border-border rounded-lg px-4 py-3 shadow-lg shadow-black/20">
+      <View
+        className="flex-row items-center bg-surface border border-border rounded-xl px-4 py-3"
+        style={{
+          shadowColor: colors.shadow,
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.1,
+          shadowRadius: 10,
+          elevation: 3,
+        }}
+      >
         <IconSymbol name={ICON[toast.type]} size={18} color={tint} />
-        <Text className="ml-2.5 flex-1 text-footnote font-medium text-text">{toast.message}</Text>
+        <AppText variant="footnote" weight="medium" className="ml-2.5 flex-1">
+          {toast.message}
+        </AppText>
       </View>
     </Animated.View>
   );

@@ -1,4 +1,4 @@
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import * as Sharing from 'expo-sharing';
@@ -6,9 +6,12 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import { db } from '../../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../../db/schema';
-import { ScreenContainer } from '../../../components/ScreenContainer';
+import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { Card } from '../../../components/Card';
+import { AppText } from '../../../components/AppText';
+import { IconSymbol } from '../../../components/IconSymbol';
+import { useThemeColors } from '../../../lib/theme';
 import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
@@ -17,6 +20,7 @@ export default function BackupScreen() {
   const router = useRouter();
   const toast = useToast();
   const [importing, setImporting] = useState(false);
+  const colors = useThemeColors();
 
   const exportData = async () => {
     try {
@@ -84,21 +88,27 @@ export default function BackupScreen() {
   };
 
   return (
-    <ScreenContainer scroll>
-      <ScreenHeader title="Backup" compact onBack={() => router.back()} />
+    <Screen scroll>
+      <ScreenHeader title="Backup &amp; restore" compact onBack={() => router.back()} />
       <View className="px-screen">
-        <Text className="text-footnote text-textMuted mb-2">
-          Export your moods and entries to a JSON file you can save or move to another device,
-          then restore it here anytime.
-        </Text>
+        <Card className="items-center px-5 py-6">
+          <View className="w-14 h-14 rounded-full bg-accentSoft items-center justify-center mb-3">
+            <IconSymbol name="database" size={24} color={colors.accent} />
+          </View>
+          <AppText variant="title3">Your data, your file</AppText>
+          <AppText variant="footnote" color="text-textMuted" className="text-center mt-1.5">
+            Export your moods and entries to a JSON file you can keep or move to another device, then
+            restore it here anytime.
+          </AppText>
+        </Card>
 
-        <SectionLabel>Export</SectionLabel>
-        <Card className="p-4">
+        <SectionLabel className="mt-8">Export</SectionLabel>
+        <Card className="px-4 py-4">
           <Button title="Export data to JSON" leftIcon="upload" variant="secondary" fullWidth onPress={exportData} />
         </Card>
 
-        <SectionLabel>Restore</SectionLabel>
-        <Card className="p-4">
+        <SectionLabel className="mt-8">Restore</SectionLabel>
+        <Card className="px-4 py-4">
           <Button
             title="Import from JSON"
             leftIcon="download"
@@ -107,8 +117,12 @@ export default function BackupScreen() {
             loading={importing}
             onPress={importData}
           />
+          <AppText variant="caption" color="text-textFaint" className="mt-3">
+            Importing merges into what is already here: days and moods with the same id are updated,
+            everything else is added.
+          </AppText>
         </Card>
       </View>
-    </ScreenContainer>
+    </Screen>
   );
 }

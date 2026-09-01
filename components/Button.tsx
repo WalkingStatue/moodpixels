@@ -1,9 +1,10 @@
-import { View, Text, ActivityIndicator } from 'react-native';
+import { View, ActivityIndicator } from 'react-native';
+import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
 import { IconSymbol, IconName } from './IconSymbol';
 import { useThemeColors } from '../lib/theme';
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 'destructiveFilled';
 type Size = 'md' | 'lg';
 
 type Props = {
@@ -19,9 +20,10 @@ type Props = {
 
 const CONTAINER: Record<Variant, string> = {
   primary: 'bg-accent',
-  secondary: 'bg-surfaceAlt border border-border',
+  secondary: 'bg-surface border border-border',
   ghost: 'bg-transparent',
   destructive: 'bg-transparent',
+  destructiveFilled: 'bg-danger',
 };
 
 const LABEL: Record<Variant, string> = {
@@ -29,6 +31,7 @@ const LABEL: Record<Variant, string> = {
   secondary: 'text-text',
   ghost: 'text-accent',
   destructive: 'text-danger',
+  destructiveFilled: 'text-accentContrast',
 };
 
 export function Button({
@@ -42,8 +45,9 @@ export function Button({
   fullWidth = false,
 }: Props) {
   const colors = useThemeColors();
+
   const iconColor =
-    variant === 'primary'
+    variant === 'primary' || variant === 'destructiveFilled'
       ? colors.accentContrast
       : variant === 'destructive'
         ? colors.danger
@@ -60,7 +64,7 @@ export function Button({
       disabled={disabled || loading}
       className={`${CONTAINER[variant]} ${height} ${fullWidth ? 'w-full' : ''} ${
         disabled ? 'opacity-40' : ''
-      } rounded-md px-5 flex-row items-center justify-center`}
+      } rounded-xl px-6 flex-row items-center justify-center`}
     >
       {loading ? (
         <ActivityIndicator color={iconColor} />
@@ -71,7 +75,9 @@ export function Button({
               <IconSymbol name={leftIcon} size={18} color={iconColor} />
             </View>
           ) : null}
-          <Text className={`text-callout font-semibold ${LABEL[variant]}`}>{title}</Text>
+          <AppText variant="callout" color={LABEL[variant]}>
+            {title}
+          </AppText>
         </View>
       )}
     </PressableScale>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { View } from 'react-native';
+import { AppText } from './AppText';
 import { Card } from './Card';
 import { IconSymbol, IconName } from './IconSymbol';
 import { useThemeColors } from '../lib/theme';
@@ -28,27 +29,41 @@ type Props = {
   icon?: IconName;
   countUp?: boolean;
   suffix?: string;
+  /** Tint of the icon circle. Defaults to the accent tint. */
+  tone?: 'accent' | 'danger';
 };
 
-/** Metric card with an optional animated count-up number. */
-export function StatTile({ label, value, icon, countUp = false, suffix }: Props) {
+/** Metric card: tinted icon circle, big number, uppercase caption. */
+export function StatTile({ label, value, icon, countUp = false, suffix, tone = 'accent' }: Props) {
   const colors = useThemeColors();
   const numeric = typeof value === 'number';
   const animated = useCountUp(numeric && countUp ? (value as number) : 0);
   const display = numeric ? (countUp ? animated : value) : value;
 
   return (
-    <Card className="flex-1 p-4">
+    <Card className="flex-1 px-4 py-5 items-center">
       {icon ? (
-        <View className="mb-2">
-          <IconSymbol name={icon} size={18} color={colors.accent} />
+        <View
+          className={`w-11 h-11 rounded-full items-center justify-center mb-3 ${
+            tone === 'danger' ? 'bg-dangerSoft' : 'bg-accentSoft'
+          }`}
+        >
+          <IconSymbol name={icon} size={20} color={tone === 'danger' ? colors.danger : colors.accent} />
         </View>
       ) : null}
-      <Text className="text-title1 font-bold text-text">
+
+      <AppText variant="title1" className="text-center">
         {display}
-        {suffix ? <Text className="text-callout font-semibold text-textMuted">{suffix}</Text> : null}
-      </Text>
-      <Text className="text-caption text-textMuted mt-0.5">{label}</Text>
+        {suffix ? (
+          <AppText variant="callout" color="text-textMuted">
+            {suffix}
+          </AppText>
+        ) : null}
+      </AppText>
+
+      <AppText variant="label" color="text-textMuted" className="mt-1 text-center">
+        {label}
+      </AppText>
     </Card>
   );
 }

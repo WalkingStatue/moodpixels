@@ -1,10 +1,19 @@
-import { Text } from 'react-native';
+import { AppText } from './AppText';
 
-/** Uppercase muted group label, iOS-settings style. */
-export function SectionLabel({ children, className = '' }: { children: React.ReactNode; className?: string }) {
+/**
+ * Uppercase muted group label. Vertical rhythm is the caller's job — pass
+ * `className="mt-8 mb-3"` (or whatever the layout needs) at the call site.
+ */
+export function SectionLabel({
+  children,
+  className = '',
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <Text className={`text-caption font-semibold uppercase tracking-wide text-textMuted mb-2 mt-6 ${className}`}>
+    <AppText variant="label" color="text-textMuted" className={`mb-3 ${className}`}>
       {children}
-    </Text>
+    </AppText>
   );
 }

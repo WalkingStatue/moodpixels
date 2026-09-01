@@ -25,12 +25,23 @@ export function FAB({ icon = 'plus', onPress }: Props) {
   }));
 
   return (
-    <Animated.View style={entranceStyle} className="absolute bottom-6 right-6">
+    <Animated.View
+      style={[entranceStyle, { position: 'absolute', right: 20, bottom: 20 }]}
+    >
       <PressableScale
         onPress={onPress}
         haptic
         activeScale={0.9}
-        className="w-16 h-16 rounded-full bg-accent items-center justify-center shadow-lg shadow-black/25"
+        // The FAB is the one element that genuinely floats, but Android's
+        // elevation reads much heavier than the iOS shadow — keep it low.
+        style={{
+          shadowColor: colors.shadow,
+          shadowOffset: { width: 0, height: 3 },
+          shadowOpacity: 0.16,
+          shadowRadius: 8,
+          elevation: 3,
+        }}
+        className="w-[60px] h-[60px] rounded-[30px] bg-accent items-center justify-center"
       >
         <View>
           <IconSymbol name={icon} size={28} color={colors.accentContrast} />

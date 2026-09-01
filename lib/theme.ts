@@ -2,39 +2,56 @@ import { useColorScheme } from 'nativewind';
 
 /**
  * Resolved palette for JS consumers that need color VALUES (not classNames):
- * charts (react-native-gifted-charts), the tab bar, StatusBar, gradients, glass.
+ * charts (react-native-gifted-charts), the tab bar, StatusBar, SVG gradients.
  *
- * Keep these hex values in sync with the CSS variables in global/global.css —
- * this file is the single source of truth for the JS side.
+ * Keep these hex values in sync with the CSS variables in global/global.css.
+ * Values are plain hex (never pre-alpha'd rgba) so both sides always agree —
+ * apply opacity at the point of use instead.
  */
 export const palette = {
   light: {
     background: '#F9F6F0',
     surface: '#FFFFFF',
-    surfaceAlt: '#F4F4F5',
-    border: '#E4E4E7',
+    surfaceSunken: '#F1EEE8',
+    surfaceAlt: '#F4F2ED',
+    border: '#E8E6E0',
+    borderStrong: '#D6D3CB',
     text: '#18181B',
     textMuted: '#71717A',
     textFaint: '#A1A1AA',
-    accent: '#208AEF',
+    accent: '#1A7F72',
+    accentSoft: '#E4F0EE',
     accentContrast: '#FFFFFF',
     danger: '#DC2626',
+    dangerSoft: '#FCE9E9',
     success: '#16A34A',
-    gridEmpty: '#E4E4E7',
+    badgeBg: '#E4F0EE',
+    badgeText: '#14675C',
+    chartGrid: '#E8E6E0',
+    gridEmpty: '#EAE7E1',
+    shadow: '#000000',
   },
   dark: {
     background: '#0C0C0E',
     surface: '#18181B',
-    surfaceAlt: '#27272A',
+    surfaceSunken: '#121214',
+    surfaceAlt: '#1F1F23',
     border: '#27272A',
+    borderStrong: '#3A3A40',
     text: '#F4F4F5',
     textMuted: '#A1A1AA',
     textFaint: '#71717A',
-    accent: '#3898FF',
+    accent: '#2DD4A8',
+    accentSoft: '#12312A',
     accentContrast: '#0C0C0E',
     danger: '#F87171',
+    dangerSoft: '#331B1B',
     success: '#4ADE80',
+    badgeBg: '#12312A',
+    badgeText: '#5EEAC4',
+    chartGrid: '#27272A',
     gridEmpty: '#27272A',
+    shadow: '#000000',
   },
 } as const;
 

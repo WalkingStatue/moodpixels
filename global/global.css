@@ -3,44 +3,62 @@
 @tailwind utilities;
 
 /*
- * Semantic design tokens (Modern Minimal).
+ * Semantic design tokens.
  * Values are raw R G B channel triplets so Tailwind's
  * `rgb(var(--x) / <alpha-value>)` pattern enables opacity utilities
  * (e.g. bg-surface/80). Keep these in sync with lib/theme.ts, which
- * mirrors the same hex values for JS consumers (charts, tab bar, gradients).
+ * mirrors the same hex values for JS consumers (charts, tab bar, SVG).
+ *
+ * Soft tints (--accent-soft, --danger-soft, --badge-bg) are PRECOMPUTED
+ * against their own theme background so they render correctly without
+ * relying on alpha compositing.
  */
 @layer base {
   :root {
     --background: 249 246 240;      /* #F9F6F0 warm neutral base */
     --surface: 255 255 255;         /* #FFFFFF cards / rows */
-    --surface-alt: 244 244 245;     /* #F4F4F5 inputs / subtle fills */
-    --border: 228 228 231;          /* #E4E4E7 hairline dividers */
+    --surface-sunken: 241 238 232;  /* #F1EEE8 wells behind cards */
+    --surface-alt: 244 242 237;     /* #F4F2ED inputs / subtle fills */
+    --border: 232 230 224;          /* #E8E6E0 hairline dividers */
+    --border-strong: 214 211 203;   /* #D6D3CB emphasised outlines */
     --text: 24 24 27;               /* #18181B near-black */
     --text-muted: 113 113 122;      /* #71717A */
     --text-faint: 161 161 170;      /* #A1A1AA placeholders */
-    --accent: 32 138 239;           /* #208AEF single accent */
+    --accent: 26 127 114;           /* #1A7F72 teal accent */
+    --accent-soft: 228 240 238;     /* #E4F0EE accent tint on light bg */
     --accent-contrast: 255 255 255; /* on-accent text/icon */
     --danger: 220 38 38;            /* #DC2626 */
+    --danger-soft: 252 233 233;     /* #FCE9E9 */
     --success: 22 163 74;           /* #16A34A */
-    --overlay: 0 0 0;               /* scrims (used with /40 etc.) */
-    --grid-empty: 228 228 231;      /* empty past cell */
+    --badge-bg: 228 240 238;        /* #E4F0EE pill background */
+    --badge-text: 20 103 92;        /* #14675C pill label */
+    --chart-grid: 232 230 224;      /* #E8E6E0 axis / rule lines */
+    --grid-empty: 234 231 225;      /* #EAE7E1 empty past cell */
+    --shadow: 0 0 0;                /* neutral shadow (used with alpha) */
   }
 
   @media (prefers-color-scheme: dark) {
    :root {
-    --background: 12 12 14;          /* #0C0C0E true dark */
+    --background: 12 12 14;         /* #0C0C0E true dark */
     --surface: 24 24 27;            /* #18181B */
-    --surface-alt: 39 39 42;        /* #27272A */
+    --surface-sunken: 18 18 20;     /* #121214 */
+    --surface-alt: 31 31 35;        /* #1F1F23 */
     --border: 39 39 42;             /* #27272A */
-    --text: 244 244 245;           /* #F4F4F5 */
+    --border-strong: 58 58 64;      /* #3A3A40 */
+    --text: 244 244 245;            /* #F4F4F5 */
     --text-muted: 161 161 170;      /* #A1A1AA */
     --text-faint: 113 113 122;      /* #71717A */
-    --accent: 56 152 255;          /* #3898FF brighter for dark */
+    --accent: 45 212 168;           /* #2DD4A8 brighter teal for dark */
+    --accent-soft: 18 49 42;        /* #12312A accent tint on dark bg */
     --accent-contrast: 12 12 14;    /* #0C0C0E */
     --danger: 248 113 113;          /* #F87171 */
+    --danger-soft: 51 27 27;        /* #331B1B */
     --success: 74 222 128;          /* #4ADE80 */
-    --overlay: 0 0 0;
+    --badge-bg: 18 49 42;           /* #12312A */
+    --badge-text: 94 234 196;       /* #5EEAC4 */
+    --chart-grid: 39 39 42;         /* #27272A */
     --grid-empty: 39 39 42;         /* #27272A */
+    --shadow: 0 0 0;
    }
   }
 }

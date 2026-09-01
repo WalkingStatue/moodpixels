@@ -6,7 +6,9 @@ export default function SettingsLayout() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
       <Stack.Screen name="index" />
-      <Stack.Screen name="moods" />
+      <Stack.Screen name="moods/index" />
+      <Stack.Screen name="moods/[id]" />
+      <Stack.Screen name="faces" />
       <Stack.Screen name="reminder" />
       <Stack.Screen name="backup" />
       <Stack.Screen name="app-lock" />
