@@ -15,10 +15,6 @@
 # ...after configuring Play credentials once via `eas credentials`.
 name: Build production
 
-on:
-  push:
-    branches:
-      - main
 
 jobs:
   build:

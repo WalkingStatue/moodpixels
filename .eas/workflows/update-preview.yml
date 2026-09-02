@@ -1,0 +1,17 @@
+name: Update preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+        required: false
+        default: "OTA Update (preview)"
+
+jobs:
+  update:
+    name: OTA Update · preview
+    type: update
+    params:
+      channel: preview
+      message: ${{ inputs.message || "OTA Update (preview)" }}

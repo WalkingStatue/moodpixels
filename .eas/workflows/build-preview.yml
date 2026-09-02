@@ -1,10 +1,6 @@
 # Auto-builds an internal preview build when `preview` is pushed.
 name: Build preview
 
-on:
-  push:
-    branches:
-      - preview
 
 jobs:
   build_android:

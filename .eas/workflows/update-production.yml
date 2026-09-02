@@ -1,0 +1,17 @@
+name: Update production
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        type: string
+        required: false
+        default: "OTA Update (production)"
+
+jobs:
+  update:
+    name: OTA Update · production
+    type: update
+    params:
+      channel: production
+      message: ${{ inputs.message || "OTA Update (production)" }}
