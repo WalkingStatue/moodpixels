@@ -1,3 +1,21 @@
+# Release workflow — the orchestration "brain".
+#
+# WHAT THIS DOES:
+# 1. Runs semantic-release to bump version, tag, changelog, GitHub release
+# 2. Detects if changes are native-affecting or JS-only
+# 3. Triggers the appropriate EAS Workflow:
+#    - Native → eas workflow:run build-*.yml (new binary install required)
+#    - JS-only → eas workflow:run update-*.yml (OTA update, no reinstall)
+#
+# WHY GITHUB ACTIONS (not EAS Workflows) for this:
+# - semantic-release needs full git history + GITHUB_TOKEN for tags/releases
+# - Change detection is a git diff — no EAS infra needed
+# - EAS build minutes cost money — release logic runs free here
+#
+# SECRETS REQUIRED:
+# - GITHUB_TOKEN: auto-provided, used by semantic-release
+# - EXPO_TOKEN: manually added repo secret, used by eas workflow:run
+
 name: Release
 
 on:
@@ -45,27 +63,35 @@ jobs:
             echo "update_workflow=update-preview.yml" >> $GITHUB_OUTPUT
           fi
 
-      - name: Detect change type
-        id: change_type
-        run: node scripts/detect-change-type.js
-
+      # Step 1: semantic-release bumps version, creates tag + GitHub release.
+      # The publishCmd in .releaserc.json writes the new version to .release-version
+      # so we can reliably detect whether a release happened (instead of grepping logs).
       - name: Run semantic-release
         id: semantic_release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if npx semantic-release > semantic-release.log 2>&1; then
-            cat semantic-release.log
-            if grep -q "Published release" semantic-release.log; then
-              echo "released=true" >> $GITHUB_OUTPUT
-            else
-              echo "released=false" >> $GITHUB_OUTPUT
-            fi
+          npx semantic-release
+          if [ -f .release-version ]; then
+            VERSION=$(cat .release-version)
+            echo "released=true" >> $GITHUB_OUTPUT
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "✅ Released version: $VERSION"
           else
-            cat semantic-release.log
-            false
+            echo "released=false" >> $GITHUB_OUTPUT
+            echo "ℹ️ No release was necessary"
           fi
 
+      # Step 2: Detect native vs JS changes.
+      # Runs AFTER semantic-release so the diff is between the previous tag and the
+      # new tag. The script ignores version-bump artifacts (package.json version field,
+      # CHANGELOG.md) and only flags truly native-affecting changes.
+      - name: Detect change type
+        id: change_type
+        if: steps.semantic_release.outputs.released == 'true'
+        run: node scripts/detect-change-type.js
+
+      # Step 3: Setup EAS CLI (only if we released something)
       - name: Setup EAS
         uses: expo/expo-github-action@v8
         if: steps.semantic_release.outputs.released == 'true'
@@ -73,32 +99,41 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
+      # Step 4a: Native changes → trigger a full build via EAS Workflow
       - name: Trigger EAS Build Workflow
         if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'true'
-        run: eas workflow:run ${{ steps.env_vars.outputs.build_workflow }}
+        run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.build_workflow }}
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
+      # Step 4b: JS-only changes → trigger an OTA update via EAS Workflow
       - name: Trigger EAS Update Workflow
         if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
-        run: eas workflow:run ${{ steps.env_vars.outputs.update_workflow }}
+        run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.update_workflow }} -F message="v${{ steps.semantic_release.outputs.version }}"
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
+      # Step 5: Job summary
       - name: Summary
         if: steps.semantic_release.outputs.released == 'true'
         run: |
-          echo "### Release Run 🚀" >> $GITHUB_STEP_SUMMARY
-          echo "- **Profile**: ${{ steps.env_vars.outputs.profile }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Native Changes Detected**: ${{ steps.change_type.outputs.is_native }}" >> $GITHUB_STEP_SUMMARY
+          echo "### 🚀 Release v${{ steps.semantic_release.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Property | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| **Version** | v${{ steps.semantic_release.outputs.version }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Profile** | ${{ steps.env_vars.outputs.profile }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Channel** | ${{ steps.env_vars.outputs.channel }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Native Changes** | ${{ steps.change_type.outputs.is_native }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.change_type.outputs.is_native }}" == "true" ]]; then
-            echo "- **Action**: Triggered EAS Build Workflow (${{ steps.env_vars.outputs.build_workflow }}). Please test and reinstall the binary once it is done." >> $GITHUB_STEP_SUMMARY
+            echo "**Action**: Triggered EAS Build Workflow (\`${{ steps.env_vars.outputs.build_workflow }}\`). Test and reinstall the binary once done." >> $GITHUB_STEP_SUMMARY
           else
-            echo "- **Action**: Triggered EAS Update Workflow (${{ steps.env_vars.outputs.update_workflow }}). OTA update is processing." >> $GITHUB_STEP_SUMMARY
+            echo "**Action**: Triggered EAS Update Workflow (\`${{ steps.env_vars.outputs.update_workflow }}\`). OTA update is processing — no reinstall needed." >> $GITHUB_STEP_SUMMARY
           fi
 
       - name: Summary (No Release)
         if: steps.semantic_release.outputs.released == 'false'
         run: |
-          echo "### No Release Published 🚫" >> $GITHUB_STEP_SUMMARY
-          echo "Semantic-release determined that no new release was necessary based on the commits." >> $GITHUB_STEP_SUMMARY
+          echo "### 🚫 No Release Published" >> $GITHUB_STEP_SUMMARY
+          echo "Semantic-release determined no new release was necessary based on the commits since the last tag." >> $GITHUB_STEP_SUMMARY

@@ -1,4 +1,19 @@
 #!/usr/bin/env node
+/**
+ * release-manual.js — Manual release helper
+ *
+ * Usage:
+ *   npm run release:check      — dry-run: shows version bump + native/JS classification
+ *   npm run release:preview    — full release targeting preview channel/profile
+ *   npm run release:production — full release targeting production channel/profile
+ *
+ * WHAT TRIGGERS A NEW BUILD vs OTA UPDATE:
+ *   - Native-affecting changes (app.json plugins/ios/android, native deps) → EAS Build
+ *   - JS/asset-only changes → EAS Update (OTA, no reinstall)
+ *
+ * NOTE: This script uses Node's child_process for all commands, avoiding bash-only
+ * syntax (like $(...)) so it works on Windows, macOS, and Linux.
+ */
 
 const { execSync } = require('child_process');
 
@@ -15,33 +30,50 @@ function runCmd(cmd) {
   }
 }
 
+function getBranch() {
+  return execSync('git rev-parse --abbrev-ref HEAD', { encoding: 'utf-8' }).trim();
+}
+
 function getChangeType() {
-  const result = execSync('node scripts/detect-change-type.js', { stdio: 'pipe' }).toString();
+  const result = execSync('node scripts/detect-change-type.js', {
+    encoding: 'utf-8',
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
   console.log(result);
-  const isNative = result.includes('NATIVE_CHANGES_DETECTED=true');
-  return isNative;
+  return result.includes('NATIVE changes detected');
 }
 
 if (command === 'check') {
-  console.log("=== Dry Run: Native vs JS Detection ===");
-  getChangeType();
-  console.log("=== Dry Run: Semantic Release ===");
-  runCmd('npx semantic-release --dry-run --branches $(git rev-parse --abbrev-ref HEAD)');
+  console.log('=== Dry Run: Native vs JS Detection ===');
+  const isNative = getChangeType();
+  console.log(`\nResult: ${isNative ? '🔧 Native (would trigger build)' : '📦 JS-only (would trigger OTA update)'}`);
+
+  console.log('\n=== Dry Run: Semantic Release ===');
+  const branch = getBranch();
+  runCmd(`npx semantic-release --dry-run --branches ${branch}`);
+
 } else if (command === 'preview' || command === 'production') {
   console.log(`=== Release: ${command} ===`);
+
+  const branch = getBranch();
+  console.log(`\n--- Step 1: Semantic Release (branch: ${branch}) ---`);
+  runCmd(`npx semantic-release --branches ${branch}`);
+
+  console.log('\n--- Step 2: Detect Change Type ---');
   const isNative = getChangeType();
-  runCmd('npx semantic-release --branches $(git rev-parse --abbrev-ref HEAD)');
 
   const buildWorkflow = command === 'preview' ? 'build-preview.yml' : 'deploy-production.yml';
   const updateWorkflow = command === 'preview' ? 'update-preview.yml' : 'update-production.yml';
 
+  console.log('\n--- Step 3: Trigger EAS Workflow ---');
   if (isNative) {
-    console.log(`Native changes detected. Triggering build workflow: ${buildWorkflow}`);
-    runCmd(`eas workflow:run ${buildWorkflow}`);
+    console.log(`🔧 Native changes detected → triggering build: ${buildWorkflow}`);
+    runCmd(`eas workflow:run .eas/workflows/${buildWorkflow}`);
   } else {
-    console.log(`Only JS/asset changes detected. Triggering update workflow: ${updateWorkflow}`);
-    runCmd(`eas workflow:run ${updateWorkflow}`);
+    console.log(`📦 JS-only changes → triggering OTA update: ${updateWorkflow}`);
+    runCmd(`eas workflow:run .eas/workflows/${updateWorkflow}`);
   }
+
 } else {
   console.error("Unknown command. Use 'check', 'preview', or 'production'.");
   process.exit(1);

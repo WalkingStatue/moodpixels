@@ -44,3 +44,6 @@ example
 
 # IDE
 .idea/
+
+# CI artifacts
+.release-version
