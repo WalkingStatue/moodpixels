@@ -55,8 +55,8 @@ export function monthLabel(yyyyMm: string): string {
   return `${MONTH_NAMES[parseInt(month, 10) - 1]} ${year}`;
 }
 
-export const WEEKDAY_INITIALS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const;
-export const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+export const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
+export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
 /** Parse `YYYY-MM-DD` into a LOCAL Date at midnight (no timezone shift). */
 export function parseDate(date: string): Date {
@@ -76,26 +76,25 @@ export function addDays(date: string, days: number): string {
   return toKey(d);
 }
 
-/** Monday of the week containing `date`. */
+/** Sunday of the week containing `date`. */
 export function startOfWeek(date: string): string {
   const d = parseDate(date);
-  // getDay(): 0 = Sunday. Shift so Monday is 0.
-  const offset = (d.getDay() + 6) % 7;
-  d.setDate(d.getDate() - offset);
+  d.setDate(d.getDate() - d.getDay());
   return toKey(d);
 }
 
-/** The seven `YYYY-MM-DD` keys of the week starting at `monday`. */
-export function weekDates(monday: string): string[] {
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+/** The seven `YYYY-MM-DD` keys of the Sunday–Saturday week containing `date`. */
+export function weekDates(date: string): string[] {
+  const sunday = startOfWeek(date);
+  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
 }
 
 /**
- * Weekday index of the 1st of a month, Monday-first (0-6).
+ * Weekday index of the 1st of a month, Sunday-first (0-6).
  * Used to offset the first row of a month calendar.
  */
 export function monthStartOffset(year: number, month: number): number {
-  return (new Date(year, month - 1, 1).getDay() + 6) % 7;
+  return new Date(year, month - 1, 1).getDay();
 }
 
 /** "3 Nov" style short label. */
@@ -104,8 +103,8 @@ export function shortDate(date: string): string {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 }
 
-/** "Mon, 3 Nov 2026" style long label. */
+/** "Sun, 3 Nov 2026" style long label. */
 export function longDate(date: string): string {
   const d = parseDate(date);
-  return `${WEEKDAY_NAMES[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
+  return `${WEEKDAY_NAMES[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`;
 }

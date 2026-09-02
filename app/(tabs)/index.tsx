@@ -6,7 +6,7 @@ import { useRef, useMemo, useState } from 'react';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../db/db';
 import { dayEntries, dayEntryMoods, moodDefinitions } from '../../db/schema';
-import { sql, eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { SectionLabel } from '../../components/SectionLabel';
@@ -16,10 +16,10 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { GridCell, DayMood } from '../../components/GridCell';
 import { PeriodSelector } from '../../components/PeriodSelector';
+import { DayPickerSheet, MonthPickerSheet, YearPickerSheet } from '../../components/PeriodPickers';
 import { Segmented } from '../../components/Segmented';
 import { PressableScale } from '../../components/PressableScale';
 import { EmptyState } from '../../components/EmptyState';
-import { SkeletonList } from '../../components/Skeleton';
 import { useToast } from '../../components/Toast';
 import { useThemeColors } from '../../lib/theme';
 import { todayStr } from '../../lib/streaks';
@@ -43,10 +43,10 @@ import {
 import { MoodFace, labelToEmotion } from '../../components/MoodFace';
 import type { EmotionName } from '../../components/MoodFace';
 
-type Scope = 'today' | 'week' | 'month' | 'year';
+type Scope = 'day' | 'week' | 'month' | 'year';
 
 const SCOPES = [
-  { value: 'today', label: 'Today' },
+  { value: 'day', label: 'Day' },
   { value: 'week', label: 'Week' },
   { value: 'month', label: 'Month' },
   { value: 'year', label: 'Year' },
@@ -65,13 +65,18 @@ export default function HomeScreen() {
   const today = todayStr();
   const now = parseDate(today);
 
-  const [scope, setScope] = useState<Scope>('today');
+  const [scope, setScope] = useState<Scope>('day');
+  const [selectedDate, setSelectedDate] = useState(today);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
   const [[year, month], setMonthPeriod] = useState<[number, number]>([
     now.getFullYear(),
     now.getMonth() + 1,
   ]);
   const [yearShown, setYearShown] = useState(now.getFullYear());
+  const [dayPickerOpen, setDayPickerOpen] = useState(false);
+  const [weekPickerOpen, setWeekPickerOpen] = useState(false);
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [yearPickerOpen, setYearPickerOpen] = useState(false);
 
   const { data: entriesData } = useLiveQuery(
     db
@@ -92,14 +97,6 @@ export default function HomeScreen() {
       .select({ date: dayEntries.date, note: dayEntries.note })
       .from(dayEntries)
       .orderBy(dayEntries.date),
-  );
-
-  const { data: activeMoods } = useLiveQuery(
-    db
-      .select()
-      .from(moodDefinitions)
-      .where(eq(moodDefinitions.isArchived, false))
-      .orderBy(moodDefinitions.sortOrder),
   );
 
   const dayMoods = useMemo(() => {
@@ -126,8 +123,6 @@ export default function HomeScreen() {
     return map;
   }, [notesData]);
 
-  const loading = !entriesData || !activeMoods;
-
   const emotionOf = (label: string, emotion: string | null): EmotionName =>
     (emotion as EmotionName | null) ?? labelToEmotion(label) ?? 'normal';
 
@@ -144,13 +139,13 @@ export default function HomeScreen() {
 
   // ── Which dates the notes list and the header count cover ────────────────
   const scopeDates = useMemo(() => {
-    if (scope === 'today') return [today];
+    if (scope === 'day') return [selectedDate];
     if (scope === 'week') return weekDates(weekStart);
     if (scope === 'month') {
       return Array.from({ length: daysInMonth(year, month) }, (_, i) => dateKey(year, month, i + 1));
     }
     return Object.keys(dayMoods).filter((d) => d.startsWith(`${yearShown}-`));
-  }, [scope, today, weekStart, year, month, yearShown, dayMoods]);
+  }, [scope, selectedDate, weekStart, year, month, yearShown, dayMoods]);
 
   const loggedCount = scopeDates.filter((d) => dayMoods[d]?.length).length;
 
@@ -174,27 +169,37 @@ export default function HomeScreen() {
     borderColor: colors.border,
   };
 
-  // ── Today ───────────────────────────────────────────────────────────────
-  const renderToday = () => {
-    const moods = dayMoods[today] ?? [];
-    const note = noteByDate[today];
+  // ── Day ─────────────────────────────────────────────────────────────────
+  const renderDay = () => {
+    const isToday = selectedDate === today;
+    const moods = dayMoods[selectedDate] ?? [];
+    const note = noteByDate[selectedDate];
 
     return (
       <View className="px-screen">
+        <PeriodSelector
+          title={longDate(selectedDate)}
+          badge={isToday ? 'Today' : undefined}
+          onTitlePress={() => setDayPickerOpen(true)}
+          onPrev={() => setSelectedDate((d) => addDays(d, -1))}
+          onNext={() => setSelectedDate((d) => addDays(d, 1))}
+          nextDisabled={selectedDate >= today}
+          className="mb-4"
+        />
+
         <Card className="px-5 py-5">
-          <View className="flex-row items-center justify-between">
-            <AppText variant="label" color="text-textMuted">
-              {longDate(today)}
-            </AppText>
-            {moods.length > 0 ? <Badge label={moods.length === 1 ? '1 mood' : `${moods.length} moods`} /> : null}
-          </View>
+          {moods.length > 0 ? (
+            <View className="flex-row items-center justify-end mb-1">
+              <Badge label={moods.length === 1 ? '1 mood' : `${moods.length} moods`} />
+            </View>
+          ) : null}
 
           {moods.length === 0 ? (
             <EmptyState
               icon="smile"
               title="Nothing logged yet"
-              message="How was your day so far?"
-              action={{ title: 'Log today', onPress: () => openDay(today) }}
+              message={isToday ? 'How was your day so far?' : 'How did that day feel?'}
+              action={{ title: isToday ? 'Log today' : 'Log this day', onPress: () => openDay(selectedDate) }}
             />
           ) : (
             <>
@@ -218,7 +223,13 @@ export default function HomeScreen() {
               ) : null}
 
               <View className="mt-4">
-                <Button title="Edit today" leftIcon="edit-2" variant="secondary" fullWidth onPress={() => openDay(today)} />
+                <Button
+                  title={isToday ? 'Edit today' : 'Edit this day'}
+                  leftIcon="edit-2"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => openDay(selectedDate)}
+                />
               </View>
             </>
           )}
@@ -231,27 +242,28 @@ export default function HomeScreen() {
   const renderWeek = () => {
     const dates = weekDates(weekStart);
     const rangeLabel = `${shortDate(dates[0])} – ${shortDate(dates[6])}`;
-    const atCurrentWeek = weekStart >= startOfWeek(today);
+    const atCurrentWeek = dates[0] >= startOfWeek(today);
 
     return (
       <View className="px-screen">
         <PeriodSelector
-          title="This week"
+          title={atCurrentWeek ? 'This week' : 'Week of'}
           badge={rangeLabel}
-          onPrev={() => setWeekStart((w) => addDays(w, -7))}
-          onNext={() => setWeekStart((w) => addDays(w, 7))}
+          onTitlePress={() => setWeekPickerOpen(true)}
+          onPrev={() => setWeekStart((w) => addDays(startOfWeek(w), -7))}
+          onNext={() => setWeekStart((w) => addDays(startOfWeek(w), 7))}
           nextDisabled={atCurrentWeek}
           className="mb-4"
         />
 
         <Card className="px-3 py-4">
           <View className="flex-row justify-between">
-            {dates.map((date, i) => (
+            {dates.map((date) => (
               // A plain View, not a Pressable: GridCell is already touchable and
               // nesting two of them makes Android fire both.
               <View key={date} className="items-center">
                 <AppText variant="caption" color="text-textFaint">
-                  {WEEKDAY_INITIALS[i]}
+                  {WEEKDAY_INITIALS[parseDate(date).getDay()]}
                 </AppText>
                 <AppText
                   variant="caption"
@@ -289,6 +301,7 @@ export default function HomeScreen() {
         <PeriodSelector
           title={MONTH_NAMES[month - 1]}
           badge={`${year}`}
+          onTitlePress={() => setMonthPickerOpen(true)}
           onPrev={() => setMonthPeriod(shiftMonth(year, month, -1))}
           onNext={() => setMonthPeriod(shiftMonth(year, month, 1))}
           nextDisabled={isCurrentMonth}
@@ -340,6 +353,7 @@ export default function HomeScreen() {
         <PeriodSelector
           title={`${yearShown}`}
           badge={`${loggedCount} logged`}
+          onTitlePress={() => setYearPickerOpen(true)}
           onPrev={() => setYearShown((y) => y - 1)}
           onNext={() => setYearShown((y) => y + 1)}
           nextDisabled={yearShown >= now.getFullYear()}
@@ -413,8 +427,8 @@ export default function HomeScreen() {
 
         {/* Only the period view is captured when sharing. */}
         <View ref={shareRef} collapsable={false} className="bg-background">
-          {scope === 'today'
-            ? renderToday()
+          {scope === 'day'
+            ? renderDay()
             : scope === 'week'
               ? renderWeek()
               : scope === 'month'
@@ -428,7 +442,7 @@ export default function HomeScreen() {
           {scopeNotes.length === 0 ? (
             <Card className="px-4 py-5">
               <AppText variant="footnote" color="text-textMuted" className="text-center">
-                No notes {scope === 'today' ? 'today' : 'in this period'} yet.
+                No notes {scope === 'day' && selectedDate === today ? 'today' : 'in this period'} yet.
               </AppText>
             </Card>
           ) : (
@@ -458,31 +472,38 @@ export default function HomeScreen() {
               );
             })
           )}
-
-          {/* Legend */}
-          <SectionLabel className="mt-8">Legend</SectionLabel>
-          <Card className="px-4 py-4">
-            {loading ? (
-              <SkeletonList rows={3} />
-            ) : (
-              <View className="flex-row flex-wrap">
-                {activeMoods.map((mood) => (
-                  <View key={mood.id} className="flex-row items-center w-1/2 mb-3 pr-2">
-                    <MoodFace
-                      emotion={emotionOf(mood.label, mood.emotion)}
-                      size={26}
-                      color={mood.colorHex}
-                    />
-                    <AppText variant="footnote" className="ml-2.5 flex-1" numberOfLines={1}>
-                      {mood.label}
-                    </AppText>
-                  </View>
-                ))}
-              </View>
-            )}
-          </Card>
         </View>
       </ScrollView>
+
+      <DayPickerSheet
+        visible={dayPickerOpen}
+        value={selectedDate}
+        maxDate={today}
+        onSelect={setSelectedDate}
+        onClose={() => setDayPickerOpen(false)}
+      />
+      <DayPickerSheet
+        visible={weekPickerOpen}
+        value={weekDates(weekStart).includes(today) ? today : startOfWeek(weekStart)}
+        maxDate={today}
+        onSelect={(date) => setWeekStart(startOfWeek(date))}
+        onClose={() => setWeekPickerOpen(false)}
+      />
+      <MonthPickerSheet
+        visible={monthPickerOpen}
+        year={year}
+        month={month}
+        maxDate={today}
+        onSelect={(y, m) => setMonthPeriod([y, m])}
+        onClose={() => setMonthPickerOpen(false)}
+      />
+      <YearPickerSheet
+        visible={yearPickerOpen}
+        year={yearShown}
+        maxYear={now.getFullYear()}
+        onSelect={setYearShown}
+        onClose={() => setYearPickerOpen(false)}
+      />
     </Screen>
   );
 }

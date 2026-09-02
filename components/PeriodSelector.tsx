@@ -10,6 +10,8 @@ type Props = {
   title: string;
   /** Secondary pill next to the title, e.g. the year beside a month name. */
   badge?: string;
+  /** Tap the title (and badge) — used to open a day or month picker. */
+  onTitlePress?: () => void;
   onPrev?: () => void;
   onNext?: () => void;
   /** Disable forward navigation past the current period. */
@@ -21,15 +23,46 @@ type Props = {
  * Period stepper: big title + optional badge on the left, prev/next on the
  * right. Used for the year on the grid and the month on stats.
  */
-export function PeriodSelector({ title, badge, onPrev, onNext, nextDisabled, className = '' }: Props) {
+export function PeriodSelector({
+  title,
+  badge,
+  onTitlePress,
+  onPrev,
+  onNext,
+  nextDisabled,
+  className = '',
+}: Props) {
   const colors = useThemeColors();
+
+  const heading = (
+    <>
+      <AppText variant="title2" numberOfLines={1} className="shrink">
+        {title}
+      </AppText>
+      {badge ? <Badge label={badge} tone="neutral" className="ml-2.5" /> : null}
+      {onTitlePress ? (
+        <View className="ml-1">
+          <IconSymbol name="chevron-down" size={18} color={colors.textMuted} />
+        </View>
+      ) : null}
+    </>
+  );
 
   return (
     <View className={`flex-row items-center ${className}`}>
-      <AppText variant="title2">{title}</AppText>
-      {badge ? <Badge label={badge} tone="neutral" className="ml-2.5" /> : null}
-
-      <View className="flex-1" />
+      {onTitlePress ? (
+        <PressableScale
+          onPress={onTitlePress}
+          haptic
+          activeScale={0.98}
+          containerClassName="flex-1 mr-2"
+          className="flex-row items-center"
+        >
+          {heading}
+        </PressableScale>
+      ) : (
+        <View className="flex-1 flex-row items-center mr-2">{heading}</View>
+      )}
 
       {onPrev ? (
         <PressableScale
