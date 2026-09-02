@@ -1,0 +1,1 @@
+ALTER TABLE `mood_definitions` ADD `emotion` text;
