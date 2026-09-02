@@ -44,8 +44,18 @@ db/               Drizzle schema, client, migrations
 | `npm test` | Jest unit tests |
 | `npx tsc --noEmit` | TypeScript typecheck |
 | `npm run lint` | Expo lint |
+| `npm run release:check` | Dry-run release & native vs JS change classification |
+| `npm run release:preview` | Manual release flow targeting `preview` channel |
+| `npm run release:production` | Manual release flow targeting `production` channel |
 
-## Contributing
-Branch flow: `feature/*` → `dev` → `preview` → `staging` → `main`. CI runs typecheck
-+ tests on PRs; EAS Workflows build each environment branch. See `CLAUDE.md` for the
-full architecture, design-system, and environment notes.
+## Release & Versioning
+- **Commit Format**: Commits must follow [Conventional Commits](https://www.conventionalcommits.org/) (e.g. `feat:`, `fix:`, `feat!:`). Enforced via `commitlint` and `husky`.
+- **Branch Flow**: `feature/*` → `dev` → `preview` → `staging` → `main`.
+- **Automated Releases**: Pushes to `preview` and `main` trigger `semantic-release` on GitHub Actions:
+  - Detects semver bumps automatically (`fix:` → patch, `feat:` → minor, `BREAKING CHANGE:` → major).
+  - Determines if changes affect native code (`app.json` plugins/native configs, native dependencies, `ios/`/`android/` directories).
+  - **Native-affecting** → Triggers EAS Build workflow to generate an installable APK.
+  - **JS/Asset-only** → Triggers EAS Update workflow to publish an OTA update without reinstalling.
+
+See `CLAUDE.md` and `AGENTS.md` for full architecture notes.
+

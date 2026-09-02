@@ -90,6 +90,9 @@ moodId, loggedOrder }`.
 - `npx expo start --dev-client` — dev server (JS changes hot-reload wirelessly).
 - `npx expo run:android` — build + install the dev client (needed only when **native** deps change).
 - `npx expo run:android --variant release` — standalone release APK (runs offline, no Metro).
+- `npm run release:check` — dry-run release and check change classification (native vs JS/OTA).
+- `npm run release:preview` — manual release targeting preview channel/profile.
+- `npm run release:production` — manual release targeting production channel/profile.
 
 ## Environment gotchas (Windows local Android builds)
 - **Use JDK 17, not 25** — JDK 25 breaks the CMake/native step. `JAVA_HOME` points at the
