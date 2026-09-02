@@ -1,11 +1,9 @@
 import { View, useWindowDimensions } from 'react-native';
-import { BarChart } from 'react-native-gifted-charts';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useColorScheme } from 'nativewind';
 import { useMemo, useState } from 'react';
 import { db } from '../../db/db';
 import { dayEntries, dayEntryMoods, moodDefinitions } from '../../db/schema';
-import { sql, eq } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { computeStreaks, todayStr } from '../../lib/streaks';
 import { MONTH_NAMES, cellSizeFor, daysInMonth, dateKey } from '../../lib/grid';
 import { Screen } from '../../components/Screen';
@@ -19,6 +17,7 @@ import { PeriodSelector } from '../../components/PeriodSelector';
 import { EmptyState } from '../../components/EmptyState';
 import { MoodFace, labelToEmotion } from '../../components/MoodFace';
 import type { EmotionName } from '../../components/MoodFace';
+import { MoodFrequencyChart } from '../../components/MoodFrequencyChart';
 import { useThemeColors } from '../../lib/theme';
 
 /** Shift a year/month pair by `delta` months. */
@@ -29,7 +28,6 @@ function shiftMonth(year: number, month: number, delta: number): [number, number
 
 export default function StatsScreen() {
   const colors = useThemeColors();
-  const { colorScheme } = useColorScheme();
   const { width: windowWidth } = useWindowDimensions();
 
   const today = todayStr();
@@ -37,21 +35,6 @@ export default function StatsScreen() {
   const [[year, month], setPeriod] = useState<[number, number]>([now.getFullYear(), now.getMonth() + 1]);
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
   const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
-
-  const { data: freqData } = useLiveQuery(
-    db
-      .select({
-        moodId: moodDefinitions.id,
-        label: moodDefinitions.label,
-        emotion: moodDefinitions.emotion,
-        colorHex: moodDefinitions.colorHex,
-        count: sql<number>`count(${dayEntryMoods.moodId})`,
-      })
-      .from(moodDefinitions)
-      .leftJoin(dayEntryMoods, eq(moodDefinitions.id, dayEntryMoods.moodId))
-      .where(eq(moodDefinitions.isArchived, false))
-      .groupBy(moodDefinitions.id),
-  );
 
   const { data: datesData } = useLiveQuery(
     db.select({ date: dayEntries.date }).from(dayEntries).orderBy(dayEntries.date),
@@ -107,19 +90,20 @@ export default function StatsScreen() {
     return { label, ...info };
   }, [monthDates, primaryByDate]);
 
+  /**
+   * Count from the same live join as the rest of this screen. An aggregate
+   * `useLiveQuery` on mood_definitions does not re-run when day_entry_moods
+   * changes, so frequency stayed empty until a full reload.
+   */
   const barData = useMemo(() => {
-    if (!freqData) return [];
-    return freqData
-      .filter((f) => f.count > 0)
-      .sort((a, b) => b.count - a.count)
-      .map((f) => ({
-        value: f.count,
-        // The mood NAME, not the raw emoji the old chart used — an emoji axis
-        // is unreadable as soon as two moods share a similar glyph.
-        label: f.label,
-        frontColor: f.colorHex,
-      }));
-  }, [freqData]);
+    const tally: Record<string, { label: string; colorHex: string; value: number }> = {};
+    for (const row of entriesData ?? []) {
+      if (!row.label || !row.colorHex) continue;
+      if (!tally[row.label]) tally[row.label] = { label: row.label, colorHex: row.colorHex, value: 0 };
+      tally[row.label].value += 1;
+    }
+    return Object.values(tally).sort((a, b) => b.value - a.value);
+  }, [entriesData]);
 
   const monthlyMap = useMemo(() => {
     const map: Record<string, { date: string; colorHex: string }[]> = {};
@@ -211,24 +195,9 @@ export default function StatsScreen() {
 
         {/* Frequency across all time */}
         <SectionLabel className="mt-8">Mood frequency</SectionLabel>
-        <Card className="px-4 pt-5 pb-3">
+        <Card className="px-4 py-4">
           {barData.length > 0 ? (
-            <BarChart
-              key={`${colorScheme}-horiz`}
-              horizontal
-              data={barData}
-              barWidth={20}
-              spacing={22}
-              barBorderRadius={5}
-              hideRules
-              yAxisThickness={0}
-              xAxisThickness={0}
-              yAxisTextStyle={{ color: colors.textMuted, fontSize: 12, fontFamily: 'Inter_500Medium' }}
-              xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 11 }}
-              noOfSections={3}
-              isAnimated
-              height={barData.length * 42}
-            />
+            <MoodFrequencyChart data={barData} />
           ) : (
             <EmptyState icon="bar-chart-2" title="No data yet" message="Log some moods to see your stats." />
           )}
