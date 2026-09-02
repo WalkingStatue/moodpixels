@@ -8,6 +8,13 @@
       "when": 1788177402260,
       "tag": "0000_exotic_post",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1788283841363,
+      "tag": "0001_zippy_junta",
+      "breakpoints": true
     }
   ]
 }
