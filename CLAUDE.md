@@ -44,9 +44,46 @@ moodId, loggedOrder }`.
 
 ## Branching & CI/CD
 - Branches: `main` (prod) ← `staging` ← `preview` ← `dev` ← `feature/*`. PR features into `dev`.
-- **GitHub Actions** (`.github/workflows/ci.yml`): typecheck + Jest on PRs.
-- **EAS Workflows** (`.eas/workflows/*`): per-branch builds. All profiles are
-  `distribution: internal` (no Play Store account) — installable APKs, no store submit.
+- **GitHub Actions** = orchestration brain, **EAS Workflows** = build/update hands.
+
+### CI (`.github/workflows/ci.yml`)
+- Runs on PRs + pushes to `dev`, `preview`, `staging`, `main`.
+- TypeScript typecheck + Jest. Free, no EAS quota used.
+
+### Release (`.github/workflows/release.yml`)
+- Triggers on push to `main` or `preview` (+ manual dispatch).
+- **Step 1**: `semantic-release` analyzes conventional commits → bumps `expo.version`
+  in `app.json` + `package.json` → creates git tag + GitHub release + CHANGELOG.
+- **Step 2**: `detect-change-type.js` diffs the release tag vs previous tag to classify
+  changes as native-affecting or JS-only.
+- **Step 3**: Triggers the appropriate EAS Workflow:
+  - **Native** → `eas workflow:run .eas/workflows/build-*.yml` (new binary)
+  - **JS-only** → `eas workflow:run .eas/workflows/update-*.yml` (OTA update)
+
+### What triggers a new build vs an OTA update
+- `runtimeVersion.policy: "appVersion"` ties runtime version to `expo.version`.
+- **New build required**: any change to `app.json` plugins/ios/android fields, new native
+  dependency, changes under `ios/` or `android/`, any semver major/minor bump that changes
+  the runtime version.
+- **OTA update**: pure JS/TS/asset changes that don't affect native code or runtime version.
+
+### Secrets
+- `EXPO_TOKEN`: EAS robot token — lets GitHub Actions run `eas workflow:run`.
+- `GITHUB_TOKEN`: auto-provided — used by semantic-release for tags/releases.
+
+### Conventional Commits
+- Enforced via `commitlint` + `husky` commit-msg hook.
+- `fix:` → patch, `feat:` → minor, `BREAKING CHANGE:` / `!` → major.
+- `chore:`, `docs:`, `style:`, `refactor:`, `test:` → no release.
+
+### EAS Workflows (`.eas/workflows/`)
+- `build-dev.yml` — dev client (triggered on push to `dev`)
+- `build-preview.yml` — internal preview APK
+- `build-staging.yml` — release candidate (triggered on push to `staging`)
+- `deploy-production.yml` — production build from `main`
+- `update-preview.yml` — OTA update to preview channel
+- `update-production.yml` — OTA update to production channel
+- All profiles are `distribution: internal` (no Play Store account).
 
 ## Commands
 - `npm test` — Jest. `npx tsc --noEmit` — typecheck. `npm run lint`.
