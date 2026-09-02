@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoodPixels",
     "slug": "mood-pixels",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "moodpixels",
@@ -38,6 +38,12 @@
       "expo-sharing",
       "expo-image"
     ],
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/666cdceb-926b-4f4b-b0c1-85e8a3625132"
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
