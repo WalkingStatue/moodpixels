@@ -35,12 +35,12 @@
         }
       ],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,
-      "reactCompiler": true,
-      "css": true
+      "reactCompiler": true
     },
     "extra": {
       "eas": {

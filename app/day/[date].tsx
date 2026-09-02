@@ -5,7 +5,6 @@ import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
 import { eq } from 'drizzle-orm';
 import { useState, useEffect } from 'react';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Screen } from '../../components/Screen';
 import { AppText } from '../../components/AppText';
 import { MoodPill } from '../../components/MoodPill';
@@ -150,19 +149,12 @@ export default function DayDetailScreen() {
             not line up. Each pill fills its column instead.
           */}
           <View className="flex-row flex-wrap" style={{ marginTop: 10, marginHorizontal: -4 }}>
-            {moods.map((mood, i) => {
+            {moods.map((mood) => {
               // `emotion` is authoritative; labelToEmotion covers custom labels
               // the seed backfill could not resolve.
               const emotion = (mood.emotion as EmotionName | null) ?? labelToEmotion(mood.label);
               return (
-                <Animated.View
-                  key={mood.id}
-                  entering={FadeInDown.delay(Math.min(i, 12) * 22)
-                    .springify()
-                    .damping(18)}
-                  style={{ width: '50%' }}
-                  className="px-1 mb-2"
-                >
+                <View key={mood.id} style={{ width: '50%' }} className="px-1 mb-2">
                   <MoodPill
                     label={mood.label}
                     emotion={emotion}
@@ -171,7 +163,7 @@ export default function DayDetailScreen() {
                     selected={selectedMoods.includes(mood.id)}
                     onPress={() => toggleMood(mood.id)}
                   />
-                </Animated.View>
+                </View>
               );
             })}
           </View>
