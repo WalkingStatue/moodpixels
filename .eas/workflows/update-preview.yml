@@ -1,0 +1,9 @@
+name: Update preview
+
+jobs:
+  update:
+    name: OTA Update · preview
+    type: update
+    params:
+      channel: preview
+      message: "OTA Update (preview)"

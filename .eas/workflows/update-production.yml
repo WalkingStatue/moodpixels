@@ -1,0 +1,9 @@
+name: Update production
+
+jobs:
+  update:
+    name: OTA Update · production
+    type: update
+    params:
+      channel: production
+      message: "OTA Update (production)"

@@ -1,0 +1,104 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - preview
+      - main
+  workflow_dispatch:
+
+jobs:
+  release:
+    name: Release App
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Need full history for semantic-release & diffing
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Determine environment
+        id: env_vars
+        run: |
+          if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
+            echo "profile=production" >> $GITHUB_OUTPUT
+            echo "channel=production" >> $GITHUB_OUTPUT
+            echo "build_workflow=deploy-production.yml" >> $GITHUB_OUTPUT
+            echo "update_workflow=update-production.yml" >> $GITHUB_OUTPUT
+          else
+            echo "profile=preview" >> $GITHUB_OUTPUT
+            echo "channel=preview" >> $GITHUB_OUTPUT
+            echo "build_workflow=build-preview.yml" >> $GITHUB_OUTPUT
+            echo "update_workflow=update-preview.yml" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Detect change type
+        id: change_type
+        run: node scripts/detect-change-type.js
+
+      - name: Run semantic-release
+        id: semantic_release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if npx semantic-release > semantic-release.log 2>&1; then
+            cat semantic-release.log
+            if grep -q "Published release" semantic-release.log; then
+              echo "released=true" >> $GITHUB_OUTPUT
+            else
+              echo "released=false" >> $GITHUB_OUTPUT
+            fi
+          else
+            cat semantic-release.log
+            false
+          fi
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        if: steps.semantic_release.outputs.released == 'true'
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Trigger EAS Build Workflow
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'true'
+        run: eas workflow:run ${{ steps.env_vars.outputs.build_workflow }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Trigger EAS Update Workflow
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        run: eas workflow:run ${{ steps.env_vars.outputs.update_workflow }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Summary
+        if: steps.semantic_release.outputs.released == 'true'
+        run: |
+          echo "### Release Run 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "- **Profile**: ${{ steps.env_vars.outputs.profile }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Native Changes Detected**: ${{ steps.change_type.outputs.is_native }}" >> $GITHUB_STEP_SUMMARY
+          if [[ "${{ steps.change_type.outputs.is_native }}" == "true" ]]; then
+            echo "- **Action**: Triggered EAS Build Workflow (${{ steps.env_vars.outputs.build_workflow }}). Please test and reinstall the binary once it is done." >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- **Action**: Triggered EAS Update Workflow (${{ steps.env_vars.outputs.update_workflow }}). OTA update is processing." >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Summary (No Release)
+        if: steps.semantic_release.outputs.released == 'false'
+        run: |
+          echo "### No Release Published 🚫" >> $GITHUB_STEP_SUMMARY
+          echo "Semantic-release determined that no new release was necessary based on the commits." >> $GITHUB_STEP_SUMMARY
