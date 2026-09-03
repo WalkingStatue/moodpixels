@@ -1,6 +1,6 @@
 import { View, ViewProps } from 'react-native';
-import { useColorScheme } from 'nativewind';
-import { useThemeColors } from '../lib/theme';
+
+import { useResolvedScheme, useThemeColors } from '../lib/theme';
 
 type Props = ViewProps & {
   className?: string;
@@ -23,7 +23,7 @@ type Props = ViewProps & {
  */
 export function Card({ className = '', elevated = false, children, ...rest }: Props) {
   const colors = useThemeColors();
-  const { colorScheme } = useColorScheme();
+  const colorScheme = useResolvedScheme();
   const isDark = colorScheme === 'dark';
 
   // Dark mode has no background/surface step to speak of, so a card is

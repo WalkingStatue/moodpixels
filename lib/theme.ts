@@ -1,6 +1,6 @@
 import { useColorScheme } from 'nativewind';
 import { contrastRatio, hexToRgb, mixColors, preferredTextOn, withLightness } from './color';
-import { useAccentBase } from './accent';
+import { useThemeState } from './themeStore';
 
 /**
  * Resolved palette for JS consumers that need color VALUES (not classNames):
@@ -162,18 +162,26 @@ export function themeCssVars(
 }
 
 /**
- * Returns the resolved color palette for the active scheme.
+ * The scheme currently on screen.
  *
- * Reads NativeWind's colour scheme rather than the appearance context, so this
- * works in any component and cannot throw outside a provider. With
- * `darkMode: 'class'` that value already reflects the user's choice —
- * AppearanceProvider pushes the preference into NativeWind via
- * `setColorScheme`, and `system` resolves to the OS scheme there.
+ * Prefers `lib/themeStore.ts`, which AppearanceProvider derives from its own
+ * state, and falls back to NativeWind only outside the provider (or before it
+ * has resolved the stored preference). NativeWind's value cannot be trusted on
+ * its own — see the note in themeStore.ts — and mixing the two is what left
+ * half the app in one theme and half in the other.
+ *
+ * Safe in any component: a store read cannot throw the way a context read can.
  */
-export function useThemeColors(): ThemeColors {
+export function useResolvedScheme(): ColorScheme {
+  const { scheme } = useThemeState();
   const { colorScheme } = useColorScheme();
-  // The accent comes from a module-level store, not context, so this still
-  // works in any component and cannot throw outside a provider.
-  const accentBase = useAccentBase();
-  return resolveTheme(colorScheme === 'dark' ? 'dark' : 'light', accentBase);
+  if (scheme) return scheme;
+  return colorScheme === 'dark' ? 'dark' : 'light';
+}
+
+/** Returns the resolved color palette for the active scheme. */
+export function useThemeColors(): ThemeColors {
+  const scheme = useResolvedScheme();
+  const { accentBase } = useThemeState();
+  return resolveTheme(scheme, accentBase);
 }

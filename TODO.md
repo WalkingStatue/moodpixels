@@ -443,6 +443,44 @@ working in any component and still cannot throw outside a provider.
 Picking a face applies and persists immediately — that is what makes the
 repaint live — so Cancel restores the face the screen opened with.
 
+## [x] D7 · Dark to light STILL broken after D1 — cards went full white
+
+D1's `vars()` injection was the right mechanism but I fed it the wrong value,
+so the bug survived: cards resolved to light while the text on them stayed at
+its near-white dark value, which reads as a blank white card.
+
+**Cause** — found by reading react-native-css-interop 4.2.6 rather than
+guessing a second time. `colorScheme.set()` never updates NativeWind's own
+observable outside `NODE_ENV === 'test'`; it calls
+`Appearance.setColorScheme()` and waits for the OS to echo the change back
+through a listener additionally gated on `AppState.currentState === 'active'`.
+When that echo does not arrive, `useColorScheme()` keeps reporting the previous
+scheme. D1 derived its `scheme` from exactly that value, so it computed dark
+variables and applied them faithfully.
+
+Worse, there were then TWO mechanisms: the stylesheet's `.dark:root` resolved
+on NativeWind's scheme, the injected variables on ours. Half of each theme.
+
+**Fix — one authoritative scheme:**
+- `lib/themeStore.ts` (was `lib/accent.ts`) holds `{ scheme, accentBase }`.
+  `AppearanceProvider` derives the scheme from its OWN `preference` state plus
+  its own `Appearance` listener, and publishes it. Correct on the render the
+  preference changes, in both directions.
+- `useResolvedScheme()` in `lib/theme.ts` reads the store, falling back to
+  NativeWind only outside the provider. Every consumer now uses it —
+  `useThemeColors`, `Card`, `MoodPill`, `Segmented`, and the StatusBar, which
+  could otherwise show inverted icons.
+- The `.dark:root` block is GONE. `global.css` keeps the light tokens purely as
+  a first-paint default; `__tests__/theme.test.ts` now asserts no second
+  mechanism exists rather than asserting the dark block matches.
+
+Element-level variables were verified to win, not assumed: `native-interop.js`
+merges `Object.assign({}, inherited, own)`.
+
+**Lesson for the rest of this file** — two attempts at this were spent
+reasoning about a runtime I cannot observe. Read the dependency's source
+first.
+
 ## [ ] D6 · `getReadableTextColor` switches at the wrong threshold
 
 Found while measuring D5. It picks black or white by testing relative

@@ -13,12 +13,16 @@
  * against their own theme background so they render correctly without
  * relying on alpha compositing.
  *
- * The dark tokens hang off `.dark:root`, not `@media (prefers-color-scheme:
- * dark)`. Tailwind runs in `darkMode: 'class'` so that Settings can pin light
- * or dark (see lib/appearance.ts); NativeWind applies the class from its own
- * colour-scheme state, which follows the system when the preference is
- * `system` and ignores it otherwise. A media query here would override the
- * user's explicit choice.
+ * ONLY the light tokens live here, and only as the first-paint default before
+ * the React tree mounts. The real values — light AND dark — are injected at
+ * runtime by ThemeVarsRoot via NativeWind's `vars()`, from the same palette
+ * below in lib/theme.ts.
+ *
+ * There is deliberately no dark block. A stylesheet dark block resolves on
+ * NativeWind's own colour scheme, while the injected variables resolve on
+ * ours (see lib/themeStore.ts for why those differ). When the two disagreed
+ * mid-transition the app rendered half of each theme — light cards carrying
+ * near-white dark-mode text. One mechanism, one answer.
  */
 @layer base {
   :root {
@@ -42,28 +46,5 @@
     --chart-grid: 232 230 224;      /* #E8E6E0 axis / rule lines */
     --grid-empty: 234 231 225;      /* #EAE7E1 empty past cell */
     --shadow: 0 0 0;                /* neutral shadow (used with alpha) */
-  }
-
-  .dark:root {
-    --background: 12 12 14;         /* #0C0C0E true dark */
-    --surface: 24 24 27;            /* #18181B */
-    --surface-sunken: 18 18 20;     /* #121214 */
-    --surface-alt: 31 31 35;        /* #1F1F23 */
-    --border: 39 39 42;             /* #27272A */
-    --border-strong: 58 58 64;      /* #3A3A40 */
-    --text: 244 244 245;            /* #F4F4F5 */
-    --text-muted: 161 161 170;      /* #A1A1AA */
-    --text-faint: 113 113 122;      /* #71717A */
-    --accent: 45 212 168;           /* #2DD4A8 brighter teal for dark */
-    --accent-soft: 18 49 42;        /* #12312A accent tint on dark bg */
-    --accent-contrast: 12 12 14;    /* #0C0C0E */
-    --danger: 248 113 113;          /* #F87171 */
-    --danger-soft: 51 27 27;        /* #331B1B */
-    --success: 74 222 128;          /* #4ADE80 */
-    --badge-bg: 18 49 42;           /* #12312A */
-    --badge-text: 94 234 196;       /* #5EEAC4 */
-    --chart-grid: 39 39 42;         /* #27272A */
-    --grid-empty: 39 39 42;         /* #27272A */
-    --shadow: 0 0 0;
   }
 }

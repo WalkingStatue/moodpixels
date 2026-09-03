@@ -5,7 +5,6 @@ import { View, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'nativewind';
 import {
   useFonts,
   Inter_400Regular,
@@ -28,7 +27,7 @@ import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
 import { Button } from '../components/Button';
 import { IconSymbol } from '../components/IconSymbol';
-import { useThemeColors } from '../lib/theme';
+import { useThemeColors, useResolvedScheme } from '../lib/theme';
 import '../global/global.css';
 
 SplashScreen.preventAutoHideAsync();
@@ -72,7 +71,9 @@ export default function RootLayout() {
 function RootContent() {
   const { success, error } = useAppMigrations();
   const router = useRouter();
-  const { colorScheme } = useColorScheme();
+  // Same authoritative scheme the tokens use, so the status-bar icons cannot
+  // end up inverted against the background they sit on.
+  const colorScheme = useResolvedScheme();
   // `ready` below waits on appearanceReady: applying a pinned dark theme after
   // first paint is what makes a dark-mode install flash light on cold start.
   const { ready: appearanceReady } = useAppearance();

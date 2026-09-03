@@ -38,10 +38,7 @@ function cssVarsFor(selector: string): Record<string, string> {
   return out;
 }
 
-const SELECTORS: Record<ColorScheme, string> = {
-  light: ':root {',
-  dark: '.dark:root {',
-};
+const LIGHT_SELECTOR = ':root {';
 
 describe('themeCssVars', () => {
   it('emits every palette colour as a kebab-case custom property', () => {
@@ -83,11 +80,12 @@ describe('themeCssVars', () => {
 });
 
 describe('lib/theme.ts agrees with global/global.css', () => {
-  it.each(['light', 'dark'] as const)('%s tokens match', (scheme) => {
-    const fromCss = cssVarsFor(SELECTORS[scheme]);
-    const fromJs = themeCssVars(scheme);
+  it('the stylesheet light tokens match the palette', () => {
+    // The stylesheet is only the first-paint default now, but a default that
+    // disagrees with the palette would flash the wrong colours before mount.
+    const fromCss = cssVarsFor(LIGHT_SELECTOR);
+    const fromJs = themeCssVars('light');
 
-    // Same set of tokens on both sides — neither may drift ahead.
     expect(Object.keys(fromJs).sort()).toEqual(Object.keys(fromCss).sort());
 
     for (const [name, value] of Object.entries(fromJs)) {
@@ -98,19 +96,21 @@ describe('lib/theme.ts agrees with global/global.css', () => {
 });
 
 describe('global/global.css structure', () => {
-  it('declares the dark tokens under .dark:root, not a media query', () => {
-    // `darkMode: 'class'` means NativeWind drives the variant from its own
-    // colour-scheme state. A `prefers-color-scheme` block here would override
-    // a user who pinned light or dark, which is the whole point of the setting.
-    expect(cssWithoutComments).toContain('.dark:root');
+  it('carries no second theming mechanism', () => {
+    /*
+     * ThemeVarsRoot is the only thing that themes the app. A stylesheet dark
+     * block — whether `.dark:root` or a `prefers-color-scheme` media query —
+     * resolves on NativeWind's colour scheme while the injected variables
+     * resolve on ours, and when the two disagreed mid-transition the app
+     * rendered light cards with near-white dark-mode text on them.
+     */
+    expect(cssWithoutComments).not.toContain('.dark:root');
     expect(cssWithoutComments).not.toMatch(/@media\s*\(prefers-color-scheme/);
   });
 
-  it('gives every token a light value at bare :root', () => {
-    // The light block is the pre-mount default, so no token may exist only
-    // inside the dark block.
-    const light = cssVarsFor(SELECTORS.light);
-    for (const name of Object.keys(cssVarsFor(SELECTORS.dark))) {
+  it('defines every token the palette has, so nothing is missing pre-mount', () => {
+    const light = cssVarsFor(LIGHT_SELECTOR);
+    for (const name of Object.keys(themeCssVars('dark'))) {
       expect(light[name]).toBeDefined();
     }
   });

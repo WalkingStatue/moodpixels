@@ -1,6 +1,7 @@
 import { View } from 'react-native';
-import { useColorScheme } from 'nativewind';
+
 import { AppText } from './AppText';
+import { useResolvedScheme } from '../lib/theme';
 import { PressableScale } from './PressableScale';
 import { MoodFace } from './MoodFace';
 import { withAlpha, withLightness } from '../lib/color';
@@ -49,7 +50,7 @@ export function MoodPill({
   onPress,
   onLongPress,
 }: MoodPillProps) {
-  const { colorScheme } = useColorScheme();
+  const colorScheme = useResolvedScheme();
   const isDark = colorScheme === 'dark';
 
   const labelColor = withLightness(colorHex, isDark ? 78 : 28, 35);

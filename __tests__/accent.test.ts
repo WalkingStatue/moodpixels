@@ -7,7 +7,13 @@ import {
   type ColorScheme,
 } from '../lib/theme';
 import { NEAR_BLACK, NEAR_WHITE, preferredTextOn, relativeLuminance } from '../lib/color';
-import { __resetAccentBase, getAccentBase, setAccentBase } from '../lib/accent';
+import {
+  __resetThemeStore,
+  getAccentBase,
+  getThemeState,
+  setAccentBase,
+  setScheme,
+} from '../lib/themeStore';
 import { moodColors } from '../components/MoodFace';
 import type { EmotionName } from '../components/MoodFace';
 
@@ -35,7 +41,7 @@ function expectAllMoodsClear(
 }
 
 afterEach(() => {
-  __resetAccentBase();
+  __resetThemeStore();
 });
 
 describe('preferredTextOn', () => {
@@ -150,9 +156,10 @@ describe('themeCssVars with an accent', () => {
   });
 });
 
-describe('accent store', () => {
-  it('starts empty, so anything outside the provider gets the built-in accent', () => {
+describe('theme store', () => {
+  it('starts empty, so anything outside the provider falls back', () => {
     expect(getAccentBase()).toBeNull();
+    expect(getThemeState().scheme).toBeNull();
   });
 
   it('holds and clears the chosen accent', () => {
@@ -161,5 +168,32 @@ describe('accent store', () => {
 
     setAccentBase(null);
     expect(getAccentBase()).toBeNull();
+  });
+
+  it('holds the scheme AppearanceProvider derived', () => {
+    setScheme('dark');
+    expect(getThemeState().scheme).toBe('dark');
+    setScheme('light');
+    expect(getThemeState().scheme).toBe('light');
+  });
+
+  it('keeps a stable snapshot identity between writes', () => {
+    // useSyncExternalStore compares snapshots by reference; a fresh object on
+    // every read loops forever.
+    setScheme('dark');
+    expect(getThemeState()).toBe(getThemeState());
+  });
+
+  it('does not churn the snapshot on a no-op write', () => {
+    setScheme('dark');
+    const before = getThemeState();
+    setScheme('dark');
+    expect(getThemeState()).toBe(before);
+  });
+
+  it('keeps scheme and accent independent', () => {
+    setScheme('dark');
+    setAccentBase('#112233');
+    expect(getThemeState()).toEqual({ scheme: 'dark', accentBase: '#112233' });
   });
 });

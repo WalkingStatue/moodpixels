@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Appearance, View } from 'react-native';
 import { useColorScheme, vars } from 'nativewind';
 import { themeCssVars } from '../lib/theme';
-import { setAccentBase, useAccentBase } from '../lib/accent';
+import { setAccentBase, setScheme, useThemeState } from '../lib/themeStore';
 import { moodColors } from './MoodFace';
 import type { EmotionName } from './MoodFace';
 import {
@@ -53,8 +53,22 @@ const AppearanceContext = createContext<AppearanceContextValue | null>(null);
  * after first paint is what produces a light flash on a dark-pinned install.
  */
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
-  const { colorScheme, setColorScheme } = useColorScheme();
+  const { setColorScheme } = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
+  /**
+   * The OS scheme, tracked with our OWN listener.
+   *
+   * NativeWind's `useColorScheme()` is deliberately not used to derive the
+   * scheme: `setColorScheme()` does not update its observable directly, it
+   * calls `Appearance.setColorScheme()` and waits for the OS to echo back
+   * through a listener gated on `AppState.currentState === 'active'`. When
+   * that echo does not arrive, NativeWind keeps reporting the old scheme.
+   * Reading `preference` — which is ours, and synchronous — makes an explicit
+   * light/dark choice take effect immediately and in both directions.
+   */
+  const [systemScheme, setSystemScheme] = useState<ResolvedScheme>(
+    () => (Appearance.getColorScheme() === 'dark' ? 'dark' : 'light'),
+  );
   const [avatar, setAvatarState] = useState<EmotionName>(DEFAULT_AVATAR_EMOTION);
   const [ready, setReady] = useState(false);
 
@@ -85,6 +99,13 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     };
   }, [setColorScheme]);
 
+  useEffect(() => {
+    const subscription = Appearance.addChangeListener(({ colorScheme: next }) => {
+      setSystemScheme(next === 'dark' ? 'dark' : 'light');
+    });
+    return () => subscription.remove();
+  }, []);
+
   const setPreference = useCallback(
     (next: ThemePreference) => {
       setPreferenceState(next);
@@ -108,15 +129,26 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     });
   }, []);
 
-  /*
-   * NativeWind reports the RESOLVED scheme, which is what the palette needs.
-   * `Appearance.getColorScheme()` is the fallback for the first render, before
-   * NativeWind has settled.
+  /**
+   * What is actually on screen: the user's choice, resolved against the OS.
+   *
+   * Derived from our own state, so it is correct on the render in which the
+   * preference changes rather than whenever NativeWind catches up.
    */
-  const scheme: ResolvedScheme = useMemo(() => {
-    if (colorScheme === 'dark' || colorScheme === 'light') return colorScheme;
-    return resolveScheme(preference, Appearance.getColorScheme() as ResolvedScheme | null);
-  }, [colorScheme, preference]);
+  const scheme: ResolvedScheme = useMemo(
+    () => resolveScheme(preference, systemScheme),
+    [preference, systemScheme],
+  );
+
+  /*
+   * Published so lib/theme.ts can read it without a context, which would be a
+   * cycle. This is what makes useThemeColors() and the CSS variables agree —
+   * they now come from the same value, rather than each asking NativeWind
+   * separately and getting different answers mid-transition.
+   */
+  useEffect(() => {
+    setScheme(scheme);
+  }, [scheme]);
 
   const value = useMemo(
     () => ({ preference, scheme, setPreference, avatar, setAvatar, ready }),
@@ -142,20 +174,24 @@ export function useAppearance(): AppearanceContextValue {
 /**
  * Supplies the design tokens as CSS variables, from React state.
  *
- * `global/global.css` declares the same tokens (`:root` light, `.dark:root`
- * dark) and that remains the first-paint default — but it cannot be the only
- * mechanism. NativeWind re-resolves variables when `.dark:root` STARTS
- * applying and not when it stops, so switching dark -> light left `--text` at
- * its near-white dark value over an already-light background until the app was
- * reloaded. Light -> dark looked fine, which is why it survived review.
+ * This is the ONLY mechanism that themes the app. `global/global.css` carries
+ * the light tokens on `:root` purely as a first-paint default, and no longer
+ * declares a dark block at all — a second, stylesheet-driven path resolved on
+ * NativeWind's colour scheme while these resolve on ours, and when the two
+ * disagreed mid-transition the app rendered half of each theme: light cards
+ * with near-white dark-mode text on them.
  *
- * Variables passed as a prop re-resolve in both directions. Mount this above
- * everything that renders themed UI — including ToastProvider, whose toast is
- * a sibling of the screens rather than a child of one.
+ * Element-level variables win: the interop merges its own over the inherited
+ * ones (`Object.assign({}, inherited, own)` in native-interop.js), so these
+ * override anything from `:root`.
+ *
+ * Mount this above everything that renders themed UI — including
+ * ToastProvider, whose toast is a sibling of the screens rather than a child
+ * of one.
  */
 export function ThemeVarsRoot({ children }: { children: React.ReactNode }) {
   const { scheme } = useAppearance();
-  const accentBase = useAccentBase();
+  const { accentBase } = useThemeState();
   return (
     <View style={vars(themeCssVars(scheme, accentBase))} className="flex-1 bg-background">
       {children}
