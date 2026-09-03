@@ -168,7 +168,7 @@ mood to primary.
 **Done when** — the primary mood is legible at a glance and can be changed
 without clearing the selection.
 
-## [ ] Q3 · Note cap of 100 chars; note-only days rejected
+## [x] Q3 · Note cap of 100 chars; note-only days rejected
 
 `app/day/[date].tsx:175` caps the note at 100 characters, and `:70` refuses to
 save when no mood is selected. Both are arbitrary for a journal — some days the
@@ -179,6 +179,10 @@ already renders a note-only day as an empty cell, and the Notes list on the grid
 screen already surfaces it.
 **Done when** — a 500-char note-only day saves, appears in the Notes list, and
 doesn't break streaks or Insights.
+**Landed** — cap raised to 500, the input grew to match, and the save gate is
+now "a mood OR a note". The note is trimmed before storage, and the
+`day_entry_moods` insert is skipped entirely when no mood is selected rather
+than being handed an empty array.
 
 ## [ ] Q4 · No unsaved-changes guard
 
@@ -189,7 +193,7 @@ swipe-down both).
 **Done when** — dismissing with unsaved edits asks first; a clean sheet closes
 immediately.
 
-## [ ] Q5 · Week starts Sunday, hardcoded
+## [x] Q5 · Week starts Sunday, hardcoded
 
 `lib/grid.ts:82` — `startOfWeek` subtracts `getDay()`, which is Sunday-first.
 Monday-first is the convention across most of the world.
@@ -198,16 +202,29 @@ Monday-first is the convention across most of the world.
 `weekDates`, `monthStartOffset`, and the `WEEKDAY_INITIALS` header row.
 **Done when** — switching to Monday shifts the week strip and the month
 calendar's leading offset together, with no off-by-one in the header.
+**Landed** — `startOfWeek`, `weekDates`, `monthStartOffset` and the new
+`weekdayInitials` all take a `WeekStart`, defaulting to Sunday so nothing
+changes for existing users until they choose. Threaded through the grid screen
+AND `DayPickerSheet`, so the two calendars can't disagree. `lib/weekStart.ts`
+stores it; `useWeekStart()` re-reads on focus.
 
-## [ ] Q6 · Year-grid cells are ~10px with no `hitSlop`
+Covered by `__tests__/grid.test.ts`, including the case a naive `getDay()`
+subtraction gets wrong: Sunday in a Monday-first week is six days BACK, not one
+forward. There is also a property test that the month offset always puts the 1st
+in the column `startOfWeek` would.
+
+## [x] Q6 · Year-grid cells are ~10px with no `hitSlop`
 
 12 months × 31 rows means `yearGridCellSize` returns roughly 10px on a phone —
 far below any reasonable touch target, and `GridCell` sets no `hitSlop`.
 
 **Fix** — `hitSlop` proportional to how far the cell falls short of ~44px.
 **Done when** — year-grid cells are reliably tappable without zooming.
+**Landed** — `GridCell` extends `hitSlop` symmetrically up to a 44px target.
+Neighbouring cells' slop overlaps, and the responder system awards the touch to
+the nearest — still a large improvement on a near-miss hitting nothing.
 
-## [ ] Q7 · Accessibility is effectively absent
+## [x] Q7 · Accessibility is effectively absent
 
 One `accessibilityLabel` across all of `app/` and `components/`. Grid cells
 announce nothing at all to a screen reader.
@@ -217,13 +234,27 @@ announce nothing at all to a screen reader.
 state), and the icon-only `PressableScale` buttons. This also makes the grid
 testable, which Phase 4 wants.
 **Done when** — a screen reader can navigate the grid and the entry sheet.
+**Partly landed** — `describeDay()` in `lib/grid.ts` composes the spoken label
+("Today: Happy, Calm", "Thursday 3 Sep, nothing logged", "Wednesday 30 Sep, not
+yet"), and every `GridCell` now carries it plus `accessibilityRole` and
+`accessibilityState`. Weekday and month are spelled out because initials and
+3-letter abbreviations are read aloud as nonsense. The reminder screen's
+icon-only steppers are labelled too.
 
-## [ ] Q8 · `ProfileCard name="You"` is a hardcoded placeholder
+**Still to do** — `MoodPill` (needs its selected state announced) and the
+remaining icon-only `PressableScale` buttons across the settings screens. Folded
+into Q1/Q2, which are rewriting the day sheet anyway.
+
+## [x] Q8 · `ProfileCard name="You"` is a hardcoded placeholder
 
 `app/(tabs)/settings/index.tsx` — the "since" line is real data, the name isn't.
 
-**Fix** — either an editable display name or drop the name line and keep the
-subtitle. Decide before building.
+**Decided** — editable name.
+**Landed** — `lib/profile.ts` (normalise, store, fall back) plus a
+`/settings/profile` editor reached by tapping the profile card. A blank name
+clears storage rather than saving whitespace, so the card falls back to "You"
+instead of showing an empty line. Whitespace is collapsed, since a pasted name
+can carry newlines that would reflow the card. Settings re-reads on focus.
 
 ## [ ] Q9 · OTA updates are invisible to the user
 
@@ -235,12 +266,28 @@ one restart behind with no explanation.
 reload prompt when an update is staged.
 **Done when** — a user can pull an update on demand and see when one is ready.
 
-## [?] Q10 · Light/dark override
+## [x] Q10 · Light/dark override
 
-`CLAUDE.md` deliberately specifies system-only, and `tailwind.config.js` uses
-`darkMode: 'media'` — a manual toggle means moving to `darkMode: 'class'` and a
-provider, touching every screen's assumptions. Common request, real cost.
-**Needs a decision before any work starts.**
+`CLAUDE.md` deliberately specified system-only, and `tailwind.config.js` used
+`darkMode: 'media'`.
+
+**Decided** — offer Follow system / Light / Dark.
+**Landed** — `darkMode: 'class'`, and the dark tokens in `global/global.css`
+moved from `@media (prefers-color-scheme: dark)` to `.dark:root`. A media query
+there would have overridden the user's explicit choice, which is the whole
+point of the feature. `AppearanceProvider` pushes the preference into
+NativeWind via `setColorScheme` (NativeWind does not persist it, so
+AsyncStorage mirrors it) and the splash screen is held until it has been
+applied — otherwise a dark-pinned install flashes light on every cold start.
+New `/settings/appearance` screen, which also hosts Q5's week-start choice.
+
+`useThemeColors()` needed no change: it reads NativeWind's resolved scheme,
+which now reflects the preference. It deliberately does NOT read the appearance
+context, so it cannot throw outside the provider.
+
+**Docs still to update** — `CLAUDE.md` states dark mode follows the system with
+no manual toggle, and that `darkMode: 'media'`. Both are now wrong. Folded into
+H2.
 
 ---
 

@@ -8,7 +8,9 @@ import { PressableScale } from './PressableScale';
 import { useThemeColors } from '../lib/theme';
 import {
   MONTH_NAMES,
-  WEEKDAY_INITIALS,
+  weekdayInitials,
+  DEFAULT_WEEK_START,
+  type WeekStart,
   dateKey,
   daysInMonth,
   monthStartOffset,
@@ -53,10 +55,19 @@ type DayPickerProps = {
   maxDate: string;
   onSelect: (date: string) => void;
   onClose: () => void;
+  /** First day of the week; matches the grid so the two calendars agree. */
+  weekStart?: WeekStart;
 };
 
 /** Calendar sheet for jumping to any past (or current) day. */
-export function DayPickerSheet({ visible, value, maxDate, onSelect, onClose }: DayPickerProps) {
+export function DayPickerSheet({
+  visible,
+  value,
+  maxDate,
+  onSelect,
+  onClose,
+  weekStart = DEFAULT_WEEK_START,
+}: DayPickerProps) {
   const colors = useThemeColors();
   const parsed = parseDate(value);
   const [[year, month], setMonth] = useState<[number, number]>([parsed.getFullYear(), parsed.getMonth() + 1]);
@@ -71,7 +82,7 @@ export function DayPickerSheet({ visible, value, maxDate, onSelect, onClose }: D
   const maxYear = max.getFullYear();
   const maxMonth = max.getMonth() + 1;
   const isCurrentMonth = year === maxYear && month === maxMonth;
-  const offset = monthStartOffset(year, month);
+  const offset = monthStartOffset(year, month, weekStart);
   const total = daysInMonth(year, month);
   const colWidth = `${100 / 7}%` as const;
 
@@ -87,7 +98,7 @@ export function DayPickerSheet({ visible, value, maxDate, onSelect, onClose }: D
       />
 
       <View className="flex-row mb-2">
-        {WEEKDAY_INITIALS.map((initial, i) => (
+        {weekdayInitials(weekStart).map((initial, i) => (
           <View key={`${initial}-${i}`} style={{ width: colWidth }} className="items-center">
             <AppText variant="caption" color="text-textFaint">
               {initial}

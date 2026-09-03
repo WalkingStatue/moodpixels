@@ -58,7 +58,15 @@ export const palette = {
 export type ThemeColors = { [K in keyof typeof palette.light]: string };
 export type ColorScheme = 'light' | 'dark';
 
-/** Returns the resolved color palette for the active scheme (follows system). */
+/**
+ * Returns the resolved color palette for the active scheme.
+ *
+ * Reads NativeWind's colour scheme rather than the appearance context, so this
+ * works in any component and cannot throw outside a provider. With
+ * `darkMode: 'class'` that value already reflects the user's choice —
+ * AppearanceProvider pushes the preference into NativeWind via
+ * `setColorScheme`, and `system` resolves to the OS scheme there.
+ */
 export function useThemeColors(): ThemeColors {
   const { colorScheme } = useColorScheme();
   return palette[colorScheme === 'dark' ? 'dark' : 'light'];

@@ -12,6 +12,13 @@
  * Soft tints (--accent-soft, --danger-soft, --badge-bg) are PRECOMPUTED
  * against their own theme background so they render correctly without
  * relying on alpha compositing.
+ *
+ * The dark tokens hang off `.dark:root`, not `@media (prefers-color-scheme:
+ * dark)`. Tailwind runs in `darkMode: 'class'` so that Settings can pin light
+ * or dark (see lib/appearance.ts); NativeWind applies the class from its own
+ * colour-scheme state, which follows the system when the preference is
+ * `system` and ignores it otherwise. A media query here would override the
+ * user's explicit choice.
  */
 @layer base {
   :root {
@@ -37,8 +44,7 @@
     --shadow: 0 0 0;                /* neutral shadow (used with alpha) */
   }
 
-  @media (prefers-color-scheme: dark) {
-   :root {
+  .dark:root {
     --background: 12 12 14;         /* #0C0C0E true dark */
     --surface: 24 24 27;            /* #18181B */
     --surface-sunken: 18 18 20;     /* #121214 */
@@ -59,6 +65,5 @@
     --chart-grid: 39 39 42;         /* #27272A */
     --grid-empty: 39 39 42;         /* #27272A */
     --shadow: 0 0 0;
-   }
   }
 }

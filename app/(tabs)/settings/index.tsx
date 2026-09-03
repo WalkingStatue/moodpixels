@@ -1,6 +1,7 @@
 import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import { useCallback, useState } from 'react';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../../db/db';
 import { dayEntries } from '../../../db/schema';
@@ -11,17 +12,30 @@ import { Card } from '../../../components/Card';
 import { ListRow } from '../../../components/ListRow';
 import { ProfileCard } from '../../../components/ProfileCard';
 import { SectionLabel } from '../../../components/SectionLabel';
+import { PressableScale } from '../../../components/PressableScale';
 import { MONTH_NAMES, parseDate } from '../../../lib/grid';
+import { DEFAULT_DISPLAY_NAME, loadDisplayName } from '../../../lib/profile';
+import { useAppearance } from '../../../components/AppearanceProvider';
+import { themePreferenceLabel } from '../../../lib/appearance';
 
 export default function SettingsScreen() {
   const router = useRouter();
   const version = Constants.expoConfig?.version ?? '0.0.0';
+  const { preference } = useAppearance();
+  const [displayName, setDisplayName] = useState(DEFAULT_DISPLAY_NAME);
+
+  // Re-read on focus, not just on mount: the name is edited on a pushed screen
+  // and this one stays mounted underneath it.
+  useFocusEffect(
+    useCallback(() => {
+      loadDisplayName().then(setDisplayName);
+    }, []),
+  );
 
   const { data: firstEntry } = useLiveQuery(
     db.select({ date: dayEntries.date }).from(dayEntries).orderBy(dayEntries.date).limit(1),
   );
 
-  // The name is a placeholder for now; the "since" line is real data.
   const since = firstEntry?.[0]?.date;
   const subtitle = since
     ? `Tracking since ${MONTH_NAMES[parseDate(since).getMonth()]} ${parseDate(since).getFullYear()}`
@@ -32,7 +46,15 @@ export default function SettingsScreen() {
       <ScreenHeader title="Settings" />
 
       <View className="px-screen">
-        <ProfileCard name="You" subtitle={subtitle} badge="Local only" emotion="calm" />
+        <PressableScale
+          onPress={() => router.push('/settings/profile')}
+          haptic
+          activeScale={0.99}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit your name, currently ${displayName}`}
+        >
+          <ProfileCard name={displayName} subtitle={subtitle} badge="Local only" emotion="calm" />
+        </PressableScale>
 
         <SectionLabel className="mt-8">Preferences</SectionLabel>
         <Card className="overflow-hidden">
@@ -47,6 +69,12 @@ export default function SettingsScreen() {
             label="Reminder"
             sublabel="Daily nudge to log your day"
             onPress={() => router.push('/settings/reminder')}
+          />
+          <ListRow
+            icon="sliders"
+            label="Appearance"
+            sublabel={themePreferenceLabel(preference)}
+            onPress={() => router.push('/settings/appearance')}
           />
           <ListRow
             icon="feather"

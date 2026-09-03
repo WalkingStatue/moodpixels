@@ -7,6 +7,13 @@ import { diagonalBands, toSvgPoints } from '../lib/diagonal';
 export type DayMood = { colorHex: string; loggedOrder: number };
 
 /**
+ * Comfortable minimum touch target. The year grid's cells are about 10px wide
+ * on a phone (12 months x 31 rows inside the screen padding), so most of a tap
+ * has to be caught by hitSlop rather than the cell itself.
+ */
+const MIN_TOUCH_TARGET = 44;
+
+/**
  * Cap on how many moods a single cell splits into. Past this the slices are
  * thinner than a pixel at grid scale and read as noise.
  */
@@ -22,6 +29,12 @@ type Props = {
   borderColor: string;
   /** Corner radius; defaults to a proportion of `size`. */
   radius?: number;
+  /**
+   * Spoken description of the day, e.g. "3 November: Happy, Calm". Without it a
+   * screen reader announces nothing at all for a cell — the colour IS the
+   * content, and colour is exactly what a screen reader cannot convey.
+   */
+  accessibilityLabel?: string;
   onPress: () => void;
 };
 
@@ -46,6 +59,7 @@ export function GridCell({
   todayColor,
   borderColor,
   radius,
+  accessibilityLabel,
   onPress,
 }: Props) {
   const slices = moods.slice(0, MAX_SLICES);
@@ -57,11 +71,23 @@ export function GridCell({
   const single = slices.length === 1 ? slices[0].colorHex : null;
   const background = single ?? (slices.length > 1 ? 'transparent' : isFuture ? 'transparent' : emptyColor);
 
+  /*
+   * Extend the touch area symmetrically to MIN_TOUCH_TARGET. Neighbouring
+   * cells' slop overlaps, and the responder system awards the touch to the
+   * closest — which beats the previous behaviour, where a small miss hit
+   * nothing at all.
+   */
+  const slop = Math.max(0, Math.round((MIN_TOUCH_TARGET - size) / 2));
+
   return (
     <PressableScale
       onPress={onPress}
       disabled={isFuture}
       activeScale={0.82}
+      hitSlop={slop}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: isFuture }}
       style={{
         width: size,
         height: size,

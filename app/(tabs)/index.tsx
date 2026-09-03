@@ -24,11 +24,14 @@ import { useToast } from '../../components/Toast';
 import { useThemeColors } from '../../lib/theme';
 import { todayStr } from '../../lib/streaks';
 import { runExternalFlow } from '../../lib/appLock';
+import { useWeekStart } from '../../components/useWeekStart';
 import {
   MONTHS,
   MONTH_NAMES,
   DAYS_IN_LONGEST_MONTH,
+  weekdayInitials,
   WEEKDAY_INITIALS,
+  describeDay,
   addDays,
   dateKey,
   daysInMonth,
@@ -68,7 +71,8 @@ export default function HomeScreen() {
 
   const [scope, setScope] = useState<Scope>('day');
   const [selectedDate, setSelectedDate] = useState(today);
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(today));
+  const weekStartsOn = useWeekStart();
+  const [weekAnchor, setWeekAnchor] = useState(() => startOfWeek(today));
   const [[year, month], setMonthPeriod] = useState<[number, number]>([
     now.getFullYear(),
     now.getMonth() + 1,
@@ -143,12 +147,12 @@ export default function HomeScreen() {
   // ── Which dates the notes list and the header count cover ────────────────
   const scopeDates = useMemo(() => {
     if (scope === 'day') return [selectedDate];
-    if (scope === 'week') return weekDates(weekStart);
+    if (scope === 'week') return weekDates(weekAnchor, weekStartsOn);
     if (scope === 'month') {
       return Array.from({ length: daysInMonth(year, month) }, (_, i) => dateKey(year, month, i + 1));
     }
     return Object.keys(dayMoods).filter((d) => d.startsWith(`${yearShown}-`));
-  }, [scope, selectedDate, weekStart, year, month, yearShown, dayMoods]);
+  }, [scope, selectedDate, weekAnchor, weekStartsOn, year, month, yearShown, dayMoods]);
 
   const loggedCount = scopeDates.filter((d) => dayMoods[d]?.length).length;
 
@@ -171,6 +175,20 @@ export default function HomeScreen() {
     todayColor: colors.accent,
     borderColor: colors.border,
   };
+
+  /** Props every GridCell needs for one date: state, styling, spoken label. */
+  const cellFor = (date: string) => ({
+    moods: dayMoods[date] ?? [],
+    isFuture: date > today,
+    isToday: date === today,
+    accessibilityLabel: describeDay(
+      date,
+      (dayMoods[date] ?? []).map((m) => m.label),
+      { isToday: date === today, isFuture: date > today },
+    ),
+    onPress: () => openDay(date),
+    ...cellProps,
+  });
 
   // ── Day ─────────────────────────────────────────────────────────────────
   const renderDay = () => {
@@ -243,9 +261,9 @@ export default function HomeScreen() {
 
   // ── Week ────────────────────────────────────────────────────────────────
   const renderWeek = () => {
-    const dates = weekDates(weekStart);
+    const dates = weekDates(weekAnchor, weekStartsOn);
     const rangeLabel = `${shortDate(dates[0])} – ${shortDate(dates[6])}`;
-    const atCurrentWeek = dates[0] >= startOfWeek(today);
+    const atCurrentWeek = dates[0] >= startOfWeek(today, weekStartsOn);
 
     return (
       <View className="px-screen">
@@ -253,8 +271,8 @@ export default function HomeScreen() {
           title={atCurrentWeek ? 'This week' : 'Week of'}
           badge={rangeLabel}
           onTitlePress={() => setWeekPickerOpen(true)}
-          onPrev={() => setWeekStart((w) => addDays(startOfWeek(w), -7))}
-          onNext={() => setWeekStart((w) => addDays(startOfWeek(w), 7))}
+          onPrev={() => setWeekAnchor((w) => addDays(startOfWeek(w, weekStartsOn), -7))}
+          onNext={() => setWeekAnchor((w) => addDays(startOfWeek(w, weekStartsOn), 7))}
           nextDisabled={atCurrentWeek}
           className="mb-4"
         />
@@ -266,6 +284,7 @@ export default function HomeScreen() {
               // nesting two of them makes Android fire both.
               <View key={date} className="items-center">
                 <AppText variant="caption" color="text-textFaint">
+                  {/* This date's OWN initial — not a rotated header column. */}
                   {WEEKDAY_INITIALS[parseDate(date).getDay()]}
                 </AppText>
                 <AppText
@@ -276,15 +295,7 @@ export default function HomeScreen() {
                 >
                   {parseDate(date).getDate()}
                 </AppText>
-                <GridCell
-                  size={calendarCell}
-                  radius={12}
-                  moods={dayMoods[date] ?? []}
-                  isFuture={date > today}
-                  isToday={date === today}
-                  onPress={() => openDay(date)}
-                  {...cellProps}
-                />
+                <GridCell size={calendarCell} radius={12} {...cellFor(date)} />
               </View>
             ))}
           </View>
@@ -295,7 +306,7 @@ export default function HomeScreen() {
 
   // ── Month ───────────────────────────────────────────────────────────────
   const renderMonth = () => {
-    const offset = monthStartOffset(year, month);
+    const offset = monthStartOffset(year, month, weekStartsOn);
     const total = daysInMonth(year, month);
     const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
 
@@ -313,7 +324,7 @@ export default function HomeScreen() {
 
         <Card className="px-3 py-4">
           <View className="flex-row justify-between mb-2">
-            {WEEKDAY_INITIALS.map((initial, i) => (
+            {weekdayInitials(weekStartsOn).map((initial, i) => (
               <View key={i} style={{ width: calendarCell + 2 }} className="items-center">
                 <AppText variant="caption" color="text-textFaint">
                   {initial}
@@ -331,15 +342,7 @@ export default function HomeScreen() {
               const date = dateKey(year, month, day);
               return (
                 <View key={date} style={{ width: calendarCell + 2 }} className="items-center mb-1.5">
-                  <GridCell
-                    size={calendarCell}
-                    radius={10}
-                    moods={dayMoods[date] ?? []}
-                    isFuture={date > today}
-                    isToday={date === today}
-                    onPress={() => openDay(date)}
-                    {...cellProps}
-                  />
+                  <GridCell size={calendarCell} radius={10} {...cellFor(date)} />
                 </View>
               );
             })}
@@ -397,17 +400,7 @@ export default function HomeScreen() {
                 return <View key={`${m}-${day}`} style={{ width: yearCell, height: yearCell, marginHorizontal: 1 }} />;
               }
               const date = dateKey(yearShown, m, day);
-              return (
-                <GridCell
-                  key={date}
-                  size={yearCell}
-                  moods={dayMoods[date] ?? []}
-                  isFuture={date > today}
-                  isToday={date === today}
-                  onPress={() => openDay(date)}
-                  {...cellProps}
-                />
-              );
+              return <GridCell key={date} size={yearCell} {...cellFor(date)} />;
             })}
           </View>
         ))}
@@ -482,14 +475,20 @@ export default function HomeScreen() {
         visible={dayPickerOpen}
         value={selectedDate}
         maxDate={today}
+        weekStart={weekStartsOn}
         onSelect={setSelectedDate}
         onClose={() => setDayPickerOpen(false)}
       />
       <DayPickerSheet
         visible={weekPickerOpen}
-        value={weekDates(weekStart).includes(today) ? today : startOfWeek(weekStart)}
+        value={
+          weekDates(weekAnchor, weekStartsOn).includes(today)
+            ? today
+            : startOfWeek(weekAnchor, weekStartsOn)
+        }
         maxDate={today}
-        onSelect={(date) => setWeekStart(startOfWeek(date))}
+        weekStart={weekStartsOn}
+        onSelect={(date) => setWeekAnchor(startOfWeek(date, weekStartsOn))}
         onClose={() => setWeekPickerOpen(false)}
       />
       <MonthPickerSheet

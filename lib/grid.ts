@@ -57,6 +57,31 @@ export function monthLabel(yyyyMm: string): string {
 
 export const WEEKDAY_INITIALS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
 export const WEEKDAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+export const WEEKDAY_FULL_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
+
+/**
+ * Which day a week starts on, as a JS `getDay()` index.
+ *
+ * Only Sunday and Monday are offered: those are the two conventions people
+ * actually hold, and every additional option multiplies the calendar's edge
+ * cases for no one's benefit.
+ */
+export type WeekStart = 0 | 1;
+
+export const DEFAULT_WEEK_START: WeekStart = 0;
+
+/** Weekday initials rotated so the user's first day comes first. */
+export function weekdayInitials(weekStart: WeekStart = DEFAULT_WEEK_START) {
+  return Array.from({ length: 7 }, (_, i) => WEEKDAY_INITIALS[(i + weekStart) % 7]);
+}
 
 /** Parse `YYYY-MM-DD` into a LOCAL Date at midnight (no timezone shift). */
 export function parseDate(date: string): Date {
@@ -76,31 +101,61 @@ export function addDays(date: string, days: number): string {
   return toKey(d);
 }
 
-/** Sunday of the week containing `date`. */
-export function startOfWeek(date: string): string {
+/** First day of the week containing `date`, per `weekStart`. */
+export function startOfWeek(date: string, weekStart: WeekStart = DEFAULT_WEEK_START): string {
   const d = parseDate(date);
-  d.setDate(d.getDate() - d.getDay());
+  // `+ 7` keeps the modulo positive when the weekday precedes the week start
+  // (e.g. Sunday in a Monday-first week, which is 6 days back, not -1).
+  const back = (d.getDay() - weekStart + 7) % 7;
+  d.setDate(d.getDate() - back);
   return toKey(d);
 }
 
-/** The seven `YYYY-MM-DD` keys of the Sunday–Saturday week containing `date`. */
-export function weekDates(date: string): string[] {
-  const sunday = startOfWeek(date);
-  return Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
+/** The seven `YYYY-MM-DD` keys of the week containing `date`. */
+export function weekDates(date: string, weekStart: WeekStart = DEFAULT_WEEK_START): string[] {
+  const first = startOfWeek(date, weekStart);
+  return Array.from({ length: 7 }, (_, i) => addDays(first, i));
 }
 
 /**
- * Weekday index of the 1st of a month, Sunday-first (0-6).
- * Used to offset the first row of a month calendar.
+ * How many blank cells precede the 1st of a month in a calendar grid (0-6),
+ * so the 1st lands under its own weekday column.
  */
-export function monthStartOffset(year: number, month: number): number {
-  return new Date(year, month - 1, 1).getDay();
+export function monthStartOffset(
+  year: number,
+  month: number,
+  weekStart: WeekStart = DEFAULT_WEEK_START,
+): number {
+  return (new Date(year, month - 1, 1).getDay() - weekStart + 7) % 7;
 }
 
 /** "3 Nov" style short label. */
 export function shortDate(date: string): string {
   const d = parseDate(date);
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+}
+
+/**
+ * What a screen reader should say for one day cell.
+ *
+ * The cell's meaning is carried entirely by colour, which is precisely what a
+ * screen reader cannot convey — so the moods have to be spelled out. Weekday
+ * and month are given in full: initials and 3-letter abbreviations are read
+ * aloud as nonsense.
+ */
+export function describeDay(
+  date: string,
+  moodLabels: string[],
+  { isToday = false, isFuture = false }: { isToday?: boolean; isFuture?: boolean } = {},
+): string {
+  const d = parseDate(date);
+  const when = isToday
+    ? 'Today'
+    : `${WEEKDAY_FULL_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+
+  if (isFuture) return `${when}, not yet`;
+  if (moodLabels.length === 0) return `${when}, nothing logged`;
+  return `${when}: ${moodLabels.join(', ')}`;
 }
 
 /** "Sun, 3 Nov 2026" style long label. */

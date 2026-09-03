@@ -21,6 +21,14 @@ import { MONTH_NAMES } from '../../lib/grid';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+/**
+ * Note length limit.
+ *
+ * Was 100, which is a tweet-and-a-half and too short for a journal — some days
+ * the note IS the entry. 500 still keeps the grid's note list scannable.
+ */
+const MAX_NOTE_LENGTH = 500;
+
 function formatDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
   const dt = new Date(y, m - 1, d);
@@ -67,23 +75,34 @@ export default function DayDetailScreen() {
   };
 
   const handleSave = async () => {
-    if (selectedMoods.length === 0) {
-      toast.error('Pick at least one mood');
+    const trimmedNote = note.trim();
+
+    // A day needs a mood OR a note — not necessarily a mood. Requiring one
+    // meant a day you only wanted to write about could not be saved at all.
+    if (selectedMoods.length === 0 && !trimmedNote) {
+      toast.error('Pick a mood or write a note');
       return;
     }
     try {
       const now = new Date().toISOString();
       await db
         .insert(dayEntries)
-        .values({ date, note, createdAt: now, updatedAt: now })
-        .onConflictDoUpdate({ target: dayEntries.date, set: { note, updatedAt: now } });
+        .values({ date, note: trimmedNote, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({
+          target: dayEntries.date,
+          set: { note: trimmedNote, updatedAt: now },
+        });
 
       // Selection ORDER is the user's mood priority and drives the grid cell
       // color, so the rows are rewritten wholesale rather than merged.
       await db.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date));
-      await db
-        .insert(dayEntryMoods)
-        .values(selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })));
+      if (selectedMoods.length > 0) {
+        await db
+          .insert(dayEntryMoods)
+          .values(
+            selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })),
+          );
+      }
       router.back();
     } catch (e) {
       console.error(e);
@@ -172,15 +191,15 @@ export default function DayDetailScreen() {
           <TextInput
             value={note}
             onChangeText={setNote}
-            maxLength={100}
+            maxLength={MAX_NOTE_LENGTH}
             multiline
             placeholder="A short note about today…"
             placeholderTextColor={colors.textFaint}
-            className="bg-surface border border-border rounded-xl px-4 py-4 text-body text-text min-h-[96px]"
+            className="bg-surface border border-border rounded-xl px-4 py-4 text-body text-text min-h-[132px]"
             style={{ textAlignVertical: 'top', fontFamily: 'Inter_400Regular' }}
           />
           <AppText variant="caption" color="text-textFaint" className="text-right mt-1.5">
-            {note.length}/100
+            {note.length}/{MAX_NOTE_LENGTH}
           </AppText>
 
           {hasExisting ? (
