@@ -66,7 +66,12 @@ export default function MoodsListScreen() {
   };
 
   const setArchived = async (id: string, isArchived: boolean) => {
-    await db.update(moodDefinitions).set({ isArchived }).where(eq(moodDefinitions.id, id));
+    // Recorded as a user modification: archiving a built-in is a decision, and
+    // syncDefaultMoods() used to un-archive it on the next palette change.
+    await db
+      .update(moodDefinitions)
+      .set({ isArchived, isUserModified: true })
+      .where(eq(moodDefinitions.id, id));
     // Archiving is reversible (the mood moves to "Archived" below and every
     // logged day keeps its color), so this needs no blocking confirm.
     toast.success(isArchived ? 'Mood archived' : 'Mood restored');

@@ -72,9 +72,13 @@ export default function MoodEditorScreen() {
           isArchived: false,
         });
       } else {
+        // isUserModified marks this row as the user's from now on, so
+        // syncDefaultMoods() stops overwriting it when we ship a palette
+        // change. Harmless on a user-created mood, which the seed never
+        // touches anyway.
         await db
           .update(moodDefinitions)
-          .set({ label: label.trim(), colorHex: color, emotion })
+          .set({ label: label.trim(), colorHex: color, emotion, isUserModified: true })
           .where(eq(moodDefinitions.id, id));
       }
       toast.success('Mood saved');

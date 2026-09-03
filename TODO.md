@@ -375,6 +375,45 @@ a face with no configuration, which matters the first time an emotion is
 renamed or removed. The screen and the picker rows are labelled for a screen
 reader (`radio` role with selected state).
 
+## [x] D4 · Seed reverted the user's edits to built-in moods
+
+Raised as a question — "if someone has overridden our default colors they don't
+change, right?" — and the answer was no.
+
+`app/(tabs)/settings/moods/[id].tsx` updated a built-in's label / colour / face
+but recorded nothing about the edit and left `isDefault` true.
+`syncDefaultMoods()` then wrote `colorHex: moodColors[emotion]` over every
+matched default row on each `SEED_VERSION` bump, and un-archived any the user
+had archived. So shipping a palette change would silently revert their work.
+
+User-CREATED moods (`isDefault = 0`) were never at risk — the seed skips those
+deliberately. It was only the 27 built-ins.
+
+**Fix** — `is_user_modified` on `mood_definitions` (migration `0002`), set by
+the mood editor and by the archive toggle. `syncDefaultMoods()` then changes
+only `sortOrder` on a modified row, and no longer archives a stale default the
+user had renamed — it is theirs now, and archiving it would look like the app
+deleted their mood.
+
+`backfillUserModifiedFlags()` handles installs predating the column, where the
+edit is unrecorded and the next bump would still eat it. Two unambiguous
+signals: a colour that is not `moodColors[emotion]` (the seed is deterministic,
+so any difference is the user's), and an archived row the seed would
+un-archive. Labels are deliberately not compared — a default row may
+legitimately still carry an alias the seed is entitled to rename. Runs before
+the version check, so an install already at the current version is not skipped.
+
+The flag also rides along in backups (format v3), or an export → import round
+trip would hand a recoloured built-in back unprotected and undo the guard.
+
+Rules extracted to `db/seedRules.ts` — pure, no `db` or `uuid` import — and
+covered by `__tests__/seed.test.ts`, the same split as `lib/backup.ts`.
+
+**Known limit** — the backfill cannot detect a built-in that was only RENAMED
+(no colour change, not archived), since a rename is indistinguishable from an
+alias the seed should fix. Such a row gets renamed once on the next bump and is
+protected from then on.
+
 ---
 
 # Phase 3 — Features

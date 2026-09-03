@@ -1,4 +1,11 @@
 import { DEFAULT_MOODS } from '../db/defaultMoods';
+import {
+  canonicalDefaultNames,
+  defaultMoodUpdate,
+  looksUserModified,
+  shouldArchiveStaleDefault,
+  type SeedRow,
+} from '../db/seedRules';
 import { emotionMap } from '../components/MoodFace/emotionMap';
 import { moodColors } from '../components/MoodFace/moodColors';
 import type { EmotionName } from '../components/MoodFace/types';
@@ -60,6 +67,131 @@ describe('DEFAULT_MOODS', () => {
     );
     for (const label of legacy) {
       expect(known.has(norm(label))).toBe(true);
+    }
+  });
+});
+
+
+/*
+ * The seed updates built-in rows in place whenever SEED_VERSION bumps, which
+ * silently reverted anyone's edit to one of the 27 built-ins the next time a
+ * palette change shipped. These are the rules that stop it — pure, so they can
+ * be tested without a SQLite connection.
+ */
+
+const HAPPY = DEFAULT_MOODS.find((m) => m.emotion === 'happy')!;
+
+/** A pristine built-in row, exactly as the seed would have written it. */
+const seeded = (overrides: Partial<SeedRow> = {}): SeedRow => ({
+  label: HAPPY.label,
+  colorHex: moodColors[HAPPY.emotion],
+  emotion: HAPPY.emotion,
+  isDefault: true,
+  isArchived: false,
+  isUserModified: false,
+  ...overrides,
+});
+
+describe('defaultMoodUpdate', () => {
+  it('refreshes everything on an untouched built-in', () => {
+    const changes = defaultMoodUpdate(HAPPY, { isUserModified: false }, 7);
+    expect(changes).toEqual({
+      label: HAPPY.label,
+      colorHex: moodColors[HAPPY.emotion],
+      emotion: HAPPY.emotion,
+      sortOrder: 7,
+      isArchived: false,
+    });
+  });
+
+  it('changes only the sort order once the user has touched it', () => {
+    // Their colour, name, face and archived state all have to survive our
+    // update — that is the whole point of the flag.
+    const changes = defaultMoodUpdate(HAPPY, { isUserModified: true }, 7);
+    expect(changes).toEqual({ sortOrder: 7 });
+    expect(changes).not.toHaveProperty('colorHex');
+    expect(changes).not.toHaveProperty('label');
+    expect(changes).not.toHaveProperty('emotion');
+    expect(changes).not.toHaveProperty('isArchived');
+  });
+});
+
+describe('shouldArchiveStaleDefault', () => {
+  it('retires a built-in we dropped from the default set', () => {
+    expect(shouldArchiveStaleDefault({ isUserModified: false })).toBe(true);
+  });
+
+  it('leaves a renamed one visible', () => {
+    // It is theirs now; archiving it would look like the app deleted a mood.
+    expect(shouldArchiveStaleDefault({ isUserModified: true })).toBe(false);
+  });
+});
+
+describe('looksUserModified', () => {
+  const canonical = canonicalDefaultNames();
+
+  it('leaves a pristine built-in alone', () => {
+    expect(looksUserModified(seeded(), canonical)).toBe(false);
+  });
+
+  it('spots a recoloured built-in', () => {
+    expect(looksUserModified(seeded({ colorHex: '#123456' }), canonical)).toBe(true);
+  });
+
+  it('ignores hex case', () => {
+    const upper = moodColors[HAPPY.emotion].toUpperCase();
+    expect(looksUserModified(seeded({ colorHex: upper }), canonical)).toBe(false);
+  });
+
+  it('spots a built-in the user archived', () => {
+    // The seed would otherwise un-archive it on the next bump.
+    expect(looksUserModified(seeded({ isArchived: true }), canonical)).toBe(true);
+  });
+
+  it('does not treat an old alias as an edit', () => {
+    // A default row may legitimately still carry an alias the seed is entitled
+    // to rename — e.g. "Amazing" for `excited`.
+    const aliased = DEFAULT_MOODS.find((m) => m.aliases?.length)!;
+    const row = seeded({
+      label: aliased.aliases![0],
+      emotion: aliased.emotion,
+      colorHex: moodColors[aliased.emotion],
+    });
+    expect(looksUserModified(row, canonical)).toBe(false);
+  });
+
+  it('never re-flags a row already marked', () => {
+    expect(looksUserModified(seeded({ colorHex: '#123456', isUserModified: true }), canonical)).toBe(
+      false,
+    );
+  });
+
+  it('ignores user-created moods, which the seed never touches', () => {
+    expect(looksUserModified(seeded({ isDefault: false, colorHex: '#123456' }), canonical)).toBe(
+      false,
+    );
+  });
+
+  it('cannot judge a row with no emotion, and does not guess', () => {
+    // Pre-v2 rows. The emotion backfill handles those separately.
+    expect(looksUserModified(seeded({ emotion: null, colorHex: '#123456' }), canonical)).toBe(false);
+  });
+
+  it('ignores an unrecognised emotion rather than throwing', () => {
+    expect(looksUserModified(seeded({ emotion: 'ecstatic', colorHex: '#123456' }), canonical)).toBe(
+      false,
+    );
+  });
+});
+
+describe('canonicalDefaultNames', () => {
+  it('covers every label and alias, normalised', () => {
+    const names = canonicalDefaultNames();
+    for (const mood of DEFAULT_MOODS) {
+      expect(names.has(mood.label.toLowerCase())).toBe(true);
+      for (const alias of mood.aliases ?? []) {
+        expect(names.has(alias.toLowerCase())).toBe(true);
+      }
     }
   });
 });

@@ -1,0 +1,1 @@
+ALTER TABLE `mood_definitions` ADD `is_user_modified` integer DEFAULT false NOT NULL;

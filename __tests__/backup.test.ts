@@ -18,6 +18,7 @@ const MOOD: BackupMood = {
   sortOrder: 1,
   isDefault: true,
   isArchived: false,
+  isUserModified: false,
 };
 
 const ENTRY: BackupEntry = {
@@ -101,6 +102,27 @@ describe('parseBackup — round trip', () => {
 });
 
 describe('parseBackup — backwards compatibility', () => {
+  it('reads a v2 mood with no isUserModified as unmodified', () => {
+    // Absent in v1/v2 backups, where false is the right reading — the same
+    // default a fresh row gets.
+    const { isUserModified, ...withoutFlag } = MOOD;
+    const { backup } = expectOk(
+      parseBackup({ ...valid(), version: 2, moods: [withoutFlag] }),
+    );
+    expect(backup.moods[0].isUserModified).toBe(false);
+  });
+
+  it('preserves a customised built-in through a round trip', () => {
+    // Otherwise restoring hands a recoloured built-in back unprotected and the
+    // next palette change reverts it.
+    const customised = { ...MOOD, colorHex: '#123456', isUserModified: true };
+    const written = JSON.parse(
+      JSON.stringify(buildBackup({ moods: [customised], entries: [ENTRY], entryMoods: [ENTRY_MOOD] })),
+    );
+    const { backup } = expectOk(parseBackup(written));
+    expect(backup.moods[0]).toEqual(customised);
+  });
+
   it('accepts a v1 file with no version field', () => {
     const { backup } = expectOk(
       parseBackup({ moods: [MOOD], entries: [ENTRY], entryMoods: [ENTRY_MOOD] }),

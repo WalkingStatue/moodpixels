@@ -15,6 +15,17 @@ export const moodDefinitions = sqliteTable('mood_definitions', {
   sortOrder: integer('sort_order').notNull(),
   isDefault: integer('is_default', { mode: 'boolean' }).notNull(),
   isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
+  /**
+   * Set once the user has touched this BUILT-IN mood — renamed it, recoloured
+   * it, changed its face, or archived it.
+   *
+   * `syncDefaultMoods()` updates default rows in place whenever SEED_VERSION
+   * bumps, which silently reverted anyone's edit to one of the 27 built-ins the
+   * next time we shipped a palette change. This flag is what makes that update
+   * skip them. Irrelevant for user-created moods, which the seed never touches
+   * at all.
+   */
+  isUserModified: integer('is_user_modified', { mode: 'boolean' }).notNull().default(false),
 });
 
 export const dayEntries = sqliteTable('day_entries', {

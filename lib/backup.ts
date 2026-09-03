@@ -15,6 +15,13 @@ export type BackupMood = {
   sortOrder: number;
   isDefault: boolean;
   isArchived: boolean;
+  /**
+   * Whether the user has customised this built-in. Carried through a backup on
+   * purpose: without it, restoring would hand a recoloured built-in back
+   * unprotected, and the next palette change would revert it — undoing B2 and
+   * the seed guard at once.
+   */
+  isUserModified: boolean;
 };
 
 export type BackupEntry = {
@@ -46,8 +53,10 @@ export type Backup = {
  *  1 — the original shape: `{ moods, entries, entryMoods }`, no version field.
  *  2 — adds `version` and `exportedAt`. The row shape is unchanged, so a v1
  *      file still imports cleanly.
+ *  3 — adds `isUserModified` to each mood. Absent in v1/v2 files, where it
+ *      reads as false — the same default a fresh row gets.
  */
-export const BACKUP_VERSION = 2;
+export const BACKUP_VERSION = 3;
 
 export type ParseResult =
   | { ok: true; backup: Backup; stats: BackupStats }
@@ -157,6 +166,11 @@ export function parseBackup(raw: unknown): ParseResult {
     if (isDefault === null || isArchived === null) {
       return { ok: false, error: `Mood “${row.label}” has unreadable flags.` };
     }
+    // Absent in v1/v2 backups, where false is the right reading.
+    const isUserModified = row.isUserModified === undefined ? false : asBool(row.isUserModified);
+    if (isUserModified === null) {
+      return { ok: false, error: `Mood “${row.label}” has unreadable flags.` };
+    }
 
     moodIds.add(row.id);
     cleanMoods.push({
@@ -168,6 +182,7 @@ export function parseBackup(raw: unknown): ParseResult {
       sortOrder: isInt(row.sortOrder) ? row.sortOrder : cleanMoods.length,
       isDefault,
       isArchived,
+      isUserModified,
     });
   }
 

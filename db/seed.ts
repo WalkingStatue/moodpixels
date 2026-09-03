@@ -6,10 +6,29 @@ import { moodDefinitions } from './schema';
 import { moodColors, labelToEmotion } from '../components/MoodFace';
 import type { EmotionName } from '../components/MoodFace';
 import { DEFAULT_MOODS } from './defaultMoods';
+import {
+  canonicalDefaultNames,
+  defaultMoodUpdate,
+  looksUserModified,
+  shouldArchiveStaleDefault,
+} from './seedRules';
 
 export { DEFAULT_MOODS };
+export {
+  canonicalDefaultNames,
+  defaultMoodUpdate,
+  looksUserModified,
+  shouldArchiveStaleDefault,
+  type SeedRow,
+} from './seedRules';
 
 const SEED_VERSION_KEY = 'moodpixels_seed_version';
+
+/**
+ * Guards the one-time pass that infers which built-ins were already edited,
+ * for installs that predate `is_user_modified`.
+ */
+const MODIFIED_BACKFILL_KEY = 'moodpixels_modified_backfill';
 
 /**
  * Bump when DEFAULT_MOODS changes in a way existing installs should pick up.
@@ -20,6 +39,48 @@ const SEED_VERSION_KEY = 'moodpixels_seed_version';
  *  3 — all 27 emotions are seeded as loggable moods, not just 10.
  */
 export const SEED_VERSION = 3;
+
+/**
+ * Retroactively flag built-ins the user had already customised.
+ *
+ * `is_user_modified` only exists from migration 0002, so on an existing install
+ * every edit made before it is unrecorded — and the next SEED_VERSION bump
+ * would revert them, which is the whole problem this flag exists to stop.
+ *
+ * Two signals, both unambiguous because the seed itself is deterministic:
+ *
+ *  - a colour that is not the one the emotion's palette specifies. The seed
+ *    always writes `moodColors[emotion]`, so any difference is the user's.
+ *  - an archived row that the seed would otherwise un-archive, i.e. one whose
+ *    label still matches a canonical default. Archiving a built-in is a
+ *    decision, not a colour, and it was being undone too.
+ *
+ * Labels are deliberately NOT compared: a default row may legitimately still
+ * carry an old alias (`Amazing` for `excited`) that the seed is entitled to
+ * rename.
+ *
+ * Runs once, before the version check, so it cannot be skipped by an install
+ * that is already at the current SEED_VERSION.
+ */
+export async function backfillUserModifiedFlags(): Promise<number> {
+  if (await AsyncStorage.getItem(MODIFIED_BACKFILL_KEY)) return 0;
+
+  const canonical = canonicalDefaultNames();
+  const rows = await db.select().from(moodDefinitions);
+  let flagged = 0;
+
+  for (const row of rows) {
+    if (!looksUserModified(row, canonical)) continue;
+    await db
+      .update(moodDefinitions)
+      .set({ isUserModified: true })
+      .where(eq(moodDefinitions.id, row.id));
+    flagged++;
+  }
+
+  await AsyncStorage.setItem(MODIFIED_BACKFILL_KEY, '1');
+  return flagged;
+}
 
 /**
  * Bring the built-in moods up to `SEED_VERSION`.
@@ -33,6 +94,9 @@ export const SEED_VERSION = 3;
  *  - fresh install                        → insert all defaults
  *  - default row matching label or alias  → update color / emotion / order,
  *                                           renaming it to the canonical label
+ *  - default row the user MODIFIED        → left alone apart from sort order,
+ *                                           so their colour, name, face and
+ *                                           archived state survive our updates
  *  - new default label with no row        → insert it
  *  - stale default, not even an alias     → archive it (history keeps its color)
  *  - user-created rows (isDefault = 0)    → never touched, and a default that
@@ -41,14 +105,20 @@ export const SEED_VERSION = 3;
  * Every step is idempotent and the version is written last, so an interrupted
  * run simply repeats on the next launch.
  */
+/** Case- and whitespace-insensitive label comparison. */
+const norm = (v: string) => v.toLowerCase().trim();
+
 export async function syncDefaultMoods(): Promise<void> {
+  // Before the version check: an install already at the current SEED_VERSION
+  // still needs its pre-existing edits recognised, ahead of the NEXT bump.
+  await backfillUserModifiedFlags();
+
   const stored = await AsyncStorage.getItem(SEED_VERSION_KEY);
   const storedVersion = stored ? Number(stored) : 0;
   const existing = await db.select().from(moodDefinitions);
 
   if (storedVersion >= SEED_VERSION && existing.length > 0) return;
 
-  const norm = (s: string) => s.toLowerCase().trim();
   const defaultRows = existing.filter((row) => row.isDefault);
   const customLabels = new Set(existing.filter((row) => !row.isDefault).map((row) => norm(row.label)));
 
@@ -63,15 +133,10 @@ export async function syncDefaultMoods(): Promise<void> {
 
       if (match) {
         claimed.add(match.id);
+
         await tx
           .update(moodDefinitions)
-          .set({
-            label: mood.label,
-            colorHex: moodColors[mood.emotion],
-            emotion: mood.emotion,
-            sortOrder: i,
-            isArchived: false,
-          })
+          .set(defaultMoodUpdate(mood, match, i))
           .where(eq(moodDefinitions.id, match.id));
         continue;
       }
@@ -93,7 +158,7 @@ export async function syncDefaultMoods(): Promise<void> {
 
     // Retire built-ins that are no longer part of the default set.
     for (const row of defaultRows) {
-      if (!claimed.has(row.id)) {
+      if (!claimed.has(row.id) && shouldArchiveStaleDefault(row)) {
         await tx.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, row.id));
       }
     }
