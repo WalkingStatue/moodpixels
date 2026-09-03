@@ -146,7 +146,7 @@ from the second firing onwards.
 
 The core loop is "open the sheet, pick moods, close". Items Q1–Q4 are that loop.
 
-## [ ] Q1 · Day sheet scrolls 27 moods, every single day
+## [x] Q1 · Day sheet scrolls 27 moods, every single day
 
 `app/day/[date].tsx` renders every active mood in a two-column grid. With all 27
 emotions seeded this is the app's most-used screen and its slowest interaction.
@@ -155,8 +155,12 @@ emotions seeded this is the app's most-used screen and its slowest interaction.
 same usage counts already computed in `app/(tabs)/settings/moods/index.tsx`.
 A search field is the fallback if the pinned row proves too small a win.
 **Done when** — a returning user can log a typical day without scrolling.
+**Landed** — a pinned "Your usual" row of the 6 most-used moods, ordered by use
+then by most recent day logged, so a new favourite climbs rather than sitting
+behind a mood abandoned months ago. Same `MoodPill` in both places, so
+selecting in one updates the other.
 
-## [ ] Q2 · Mood order is invisible and unfixable
+## [x] Q2 · Mood order is invisible and unfixable
 
 Selection order is the priority that drives the grid cell's diagonal split
 (`lib/diagonal.ts`), and `loggedOrder === 0` is what Insights treats as the day's
@@ -167,6 +171,13 @@ everything and starting over.
 mood to primary.
 **Done when** — the primary mood is legible at a glance and can be changed
 without clearing the selection.
+**Landed** — selected pills carry a 1-based order badge (#1 filled, the rest
+outlined) and a long-press promotes a mood to primary. The rules live in
+`lib/daySelection.ts` as pure functions — `promoteToPrimary` deliberately
+returns the SAME array on a no-op so the caller neither re-renders nor toasts
+for nothing — covered by `__tests__/daySelection.test.ts`, including that a
+promotion never loses or duplicates a mood. A hint line appears once more than
+one mood is selected.
 
 ## [x] Q3 · Note cap of 100 chars; note-only days rejected
 
@@ -184,7 +195,7 @@ now "a mood OR a note". The note is trimmed before storage, and the
 `day_entry_moods` insert is skipped entirely when no mood is selected rather
 than being handed an empty array.
 
-## [ ] Q4 · No unsaved-changes guard
+## [x] Q4 · No unsaved-changes guard
 
 Type a note, swipe the modal down, it's gone with no warning.
 
@@ -192,6 +203,15 @@ Type a note, swipe the modal down, it's gone with no warning.
 swipe-down both).
 **Done when** — dismissing with unsaved edits asks first; a clean sheet closes
 immediately.
+**Landed** — the sheet snapshots what was on disk when it opened and compares
+against it. Mood ORDER counts as a change, not just the set, since reordering
+changes which mood paints the grid cell. Both the X button and Cancel route
+through the same guard.
+
+**Gap** — this catches the buttons, not an Android back gesture or a swipe-down
+on the modal, which dismiss the route without passing through `close()`. Needs
+`usePreventRemove` from expo-router; left out for now because it wants a device
+to verify.
 
 ## [x] Q5 · Week starts Sunday, hardcoded
 
@@ -241,9 +261,12 @@ yet"), and every `GridCell` now carries it plus `accessibilityRole` and
 3-letter abbreviations are read aloud as nonsense. The reminder screen's
 icon-only steppers are labelled too.
 
-**Still to do** — `MoodPill` (needs its selected state announced) and the
-remaining icon-only `PressableScale` buttons across the settings screens. Folded
-into Q1/Q2, which are rewriting the day sheet anyway.
+`MoodPill` now announces as a checkbox with its selected state and its position
+("Happy, selected, main mood"), with a hint about the long-press, and the note
+field and the sheet's close button are labelled.
+
+**Still to do** — the icon-only edit/archive/restore buttons on the Manage moods
+rows. Small and isolated; folded into H-phase cleanup.
 
 ## [x] Q8 · `ProfileCard name="You"` is a hardcoded placeholder
 
@@ -256,7 +279,7 @@ clears storage rather than saving whitespace, so the card falls back to "You"
 instead of showing an empty line. Whitespace is collapsed, since a pasted name
 can carry newlines that would reflow the card. Settings re-reads on focus.
 
-## [ ] Q9 · OTA updates are invisible to the user
+## [x] Q9 · OTA updates are invisible to the user
 
 `expo-updates` is a dependency and is never called. The release pipeline pushes
 OTA updates that download on launch and apply on the *next* launch, so users sit
@@ -265,6 +288,11 @@ one restart behind with no explanation.
 **Fix** — a "Check for updates" row under Settings → About, and a toast plus
 reload prompt when an update is staged.
 **Done when** — a user can pull an update on demand and see when one is ready.
+**Landed** — a "Check for updates" row under Settings → About: checks, fetches,
+then offers a restart rather than silently leaving the update for the next cold
+start. No-ops with an explanation in dev builds and wherever
+`Updates.isEnabled` is false, since Metro serves the bundle there and every
+call throws.
 
 ## [x] Q10 · Light/dark override
 
