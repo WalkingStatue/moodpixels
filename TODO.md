@@ -1,0 +1,276 @@
+# MoodPixels — Improvement Backlog
+
+Findings from the 2026-09-03 full-project review. Everything here targets the
+`dev` branch only: work happens on `feature/*`, PRs into `dev`, and **nothing is
+promoted to `preview` / `staging` / `main`** until this backlog is explicitly
+signed off. Pushing to `preview` or `main` triggers `semantic-release` and a real
+build, so promotion is a deliberate act, never a side effect.
+
+## How to work this list
+
+- One `feature/*` branch per phase (or per item, if it's large).
+- Conventional commits — `fix:` for the Bugs phase, `feat:` for QoL/Features,
+  `chore:` / `docs:` / `test:` for Hygiene. `commitlint` enforces this.
+- `npx tsc --noEmit && npm test` must be green before a PR into `dev`.
+- Check items off here in the same commit that implements them.
+
+## Status key
+
+`[ ]` not started · `[~]` in progress · `[x]` done · `[?]` needs a decision
+
+---
+
+# Phase 1 — Bugs
+
+Correctness first. All five are small, and two of them are silent data-integrity
+problems.
+
+## [x] B1 · Future days can be logged
+
+`app/(tabs)/index.tsx:282,337,404` — week/month/year all pass `openDay(date)` to
+`GridCell` unconditionally. `isFuture` changes the styling but nothing blocks the
+tap, so any future date opens the entry sheet and saves. Only the *day* scope
+guards it, via `PeriodSelector`'s `nextDisabled`.
+
+**Fix** — make `GridCell` refuse the press when `isFuture`, so the rule lives in
+one place instead of at three call sites.
+**Done when** — tapping a future cell in any scope does nothing; today and past
+cells still open the sheet.
+**Landed** — `GridCell` takes `disabled={isFuture}`. Covered by
+`__tests__/gridCell.test.tsx`, which also required pointing jest at
+`react-native-worklets/jest/resolver.js` so anything importing `PressableScale`
+(i.e. most component tests) can mount at all.
+
+## [ ] B2 · Backup import can write orphan rows
+
+`app/(tabs)/settings/backup.tsx:76` inserts `dayEntryMoods` with
+`onConflictDoNothing` and never checks that `moodId` resolves to a real mood.
+`db/db.ts` never enables foreign keys, and expo-sqlite defaults them **off**, so
+a partial or hand-edited backup writes rows pointing at nothing. The grid's
+`leftJoin` then `continue`s past the missing label — the day vanishes from the
+grid entirely rather than erroring. Silent data loss.
+
+**Fix** — `PRAGMA foreign_keys = ON` and `PRAGMA journal_mode = WAL` in
+`db/db.ts`; validate the backup payload before the transaction (shape,
+`YYYY-MM-DD` date format, every `moodId` present in `data.moods`); report how
+many rows were skipped instead of swallowing them.
+**Done when** — importing a backup whose `entryMoods` reference an absent mood
+fails loudly with a useful message and commits nothing.
+
+## [ ] B3 · App lock fires on return from share sheet / file picker
+
+`app/_layout.tsx:99` re-locks on every `background → active` transition.
+`Sharing.shareAsync` (grid share, backup export) and `DocumentPicker` both
+background the app, so exporting a backup costs a biometric prompt on the way
+back — the lock punishes the user for using the app.
+
+**Fix** — a module-level "external flow in progress" suppression flag that the
+share/picker call sites set, plus a short grace window (~20s) so a quick app
+switch doesn't re-prompt. Guard against the re-entrant case where the
+`AppState` handler fires while `authenticate()` is still pending.
+**Done when** — export/import/share round-trips don't re-prompt; a genuine
+return after the grace window does.
+
+## [ ] B4 · Daily reminder is never re-verified
+
+`app/(tabs)/settings/reminder.tsx` schedules once and trusts AsyncStorage
+forever. If the OS drops the schedule (reboot on some OEMs, force-stop, app
+update) or the user revokes notification permission in system settings, the
+toggle still reads "Scheduled for 9:00 PM" and nothing ever fires.
+
+**Fix** — on launch, when `enabled` is set, check `getPermissionsAsync()` and
+`getAllScheduledNotificationsAsync()`; re-schedule if the schedule is gone, or
+flip the stored flag off if permission was revoked.
+**Done when** — revoking permission in OS settings turns the toggle off on next
+launch; clearing scheduled notifications re-schedules silently.
+
+## [ ] B5 · Reminder notification doesn't deep-link
+
+No `addNotificationResponseReceivedListener` exists. Tapping the nudge opens the
+grid, not the entry sheet — the one thing the nudge is asking for.
+`scheme: "moodpixels"` and `expo-linking` are already configured and unused.
+
+**Fix** — attach `data: { date: <today> }` when scheduling, and route the
+response to `/day/<date>`. Handle the cold-start case
+(`getLastNotificationResponseAsync`) as well as the warm one.
+**Done when** — tapping the reminder lands on today's entry sheet from both a
+cold and a warm start.
+
+---
+
+# Phase 2 — Quality of life
+
+The core loop is "open the sheet, pick moods, close". Items Q1–Q4 are that loop.
+
+## [ ] Q1 · Day sheet scrolls 27 moods, every single day
+
+`app/day/[date].tsx` renders every active mood in a two-column grid. With all 27
+emotions seeded this is the app's most-used screen and its slowest interaction.
+
+**Fix** — a pinned "Recent" / "Most used" section above the full list, from the
+same usage counts already computed in `app/(tabs)/settings/moods/index.tsx`.
+A search field is the fallback if the pinned row proves too small a win.
+**Done when** — a returning user can log a typical day without scrolling.
+
+## [ ] Q2 · Mood order is invisible and unfixable
+
+Selection order is the priority that drives the grid cell's diagonal split
+(`lib/diagonal.ts`), and `loggedOrder === 0` is what Insights treats as the day's
+primary mood — but nothing in the UI shows it. Reordering means deselecting
+everything and starting over.
+
+**Fix** — a small order index on each selected pill, and long-press to promote a
+mood to primary.
+**Done when** — the primary mood is legible at a glance and can be changed
+without clearing the selection.
+
+## [ ] Q3 · Note cap of 100 chars; note-only days rejected
+
+`app/day/[date].tsx:175` caps the note at 100 characters, and `:70` refuses to
+save when no mood is selected. Both are arbitrary for a journal — some days the
+note *is* the entry.
+
+**Fix** — raise the cap to 500; allow saving with a note and no mood. The grid
+already renders a note-only day as an empty cell, and the Notes list on the grid
+screen already surfaces it.
+**Done when** — a 500-char note-only day saves, appears in the Notes list, and
+doesn't break streaks or Insights.
+
+## [ ] Q4 · No unsaved-changes guard
+
+Type a note, swipe the modal down, it's gone with no warning.
+
+**Fix** — track dirty state and confirm on dismiss (the X button and the modal's
+swipe-down both).
+**Done when** — dismissing with unsaved edits asks first; a clean sheet closes
+immediately.
+
+## [ ] Q5 · Week starts Sunday, hardcoded
+
+`lib/grid.ts:82` — `startOfWeek` subtracts `getDay()`, which is Sunday-first.
+Monday-first is the convention across most of the world.
+
+**Fix** — a "First day of week" setting; thread it through `startOfWeek`,
+`weekDates`, `monthStartOffset`, and the `WEEKDAY_INITIALS` header row.
+**Done when** — switching to Monday shifts the week strip and the month
+calendar's leading offset together, with no off-by-one in the header.
+
+## [ ] Q6 · Year-grid cells are ~10px with no `hitSlop`
+
+12 months × 31 rows means `yearGridCellSize` returns roughly 10px on a phone —
+far below any reasonable touch target, and `GridCell` sets no `hitSlop`.
+
+**Fix** — `hitSlop` proportional to how far the cell falls short of ~44px.
+**Done when** — year-grid cells are reliably tappable without zooming.
+
+## [ ] Q7 · Accessibility is effectively absent
+
+One `accessibilityLabel` across all of `app/` and `components/`. Grid cells
+announce nothing at all to a screen reader.
+
+**Fix** — `accessibilityRole` + a composed `accessibilityLabel` on `GridCell`
+("3 Nov: Happy, Calm" / "3 Nov: nothing logged"), `MoodPill` (with selected
+state), and the icon-only `PressableScale` buttons. This also makes the grid
+testable, which Phase 4 wants.
+**Done when** — a screen reader can navigate the grid and the entry sheet.
+
+## [ ] Q8 · `ProfileCard name="You"` is a hardcoded placeholder
+
+`app/(tabs)/settings/index.tsx` — the "since" line is real data, the name isn't.
+
+**Fix** — either an editable display name or drop the name line and keep the
+subtitle. Decide before building.
+
+## [ ] Q9 · OTA updates are invisible to the user
+
+`expo-updates` is a dependency and is never called. The release pipeline pushes
+OTA updates that download on launch and apply on the *next* launch, so users sit
+one restart behind with no explanation.
+
+**Fix** — a "Check for updates" row under Settings → About, and a toast plus
+reload prompt when an update is staged.
+**Done when** — a user can pull an update on demand and see when one is ready.
+
+## [?] Q10 · Light/dark override
+
+`CLAUDE.md` deliberately specifies system-only, and `tailwind.config.js` uses
+`darkMode: 'media'` — a manual toggle means moving to `darkMode: 'class'` and a
+provider, touching every screen's assumptions. Common request, real cost.
+**Needs a decision before any work starts.**
+
+---
+
+# Phase 3 — Features
+
+## [ ] F1 · Mood valence — the chart that's currently impossible
+
+Moods are an unordered set today, so there is no way to say a month went better
+than the last. Adding a `valence` integer (−2..+2) to `moodDefinitions` unlocks a
+mood-over-time line chart, best/worst week, and month-over-month deltas.
+`db/defaultMoods.ts` is already ordered as an emotional arc, so seeding valence
+is mostly mechanical — bump `SEED_VERSION` and backfill in `syncDefaultMoods`.
+
+**Highest-leverage item in this file.** Everything else in Phase 3 is easier once
+it lands.
+
+## [ ] F2 · Insights are thin and scope-inconsistent
+
+`app/(tabs)/stats.tsx` is month-scoped except "Mood frequency", which is
+all-time. Worth adding: mood by weekday, logging-consistency percentage, and
+mood co-occurrence ("Anxious usually shows up with Exhausted").
+
+## [ ] F3 · Notes aren't searchable
+
+Notes are stored and at most 10 per period are surfaced. There's no way to find
+a specific day you wrote about. A search screen over `dayEntries.note` is small.
+
+## [ ] F4 · Share output is a bare screenshot
+
+`captureRef` grabs the period view with no title, year, or legend, and
+`expo-media-library` is installed but unused, so there's no save-to-gallery.
+
+## [ ] F5 · Encrypted / prompted backup
+
+`app/(tabs)/settings/app-lock.tsx` honestly warns that a device backup can still
+contain the data, while export writes plaintext JSON. `expo-crypto` is already a
+dependency. Optional passphrase on export, plus a periodic "back up your data"
+nudge.
+
+---
+
+# Phase 4 — Hygiene
+
+## [ ] H1 · Remove dead dependencies
+
+Unreferenced anywhere in `app/`, `components/`, `lib/`, `db/`, `scripts/`:
+`@expo/ui`, `@gorhom/bottom-sheet`, `expo-glass-effect`, `expo-symbols`,
+`expo-web-browser`, `expo-device`, and `react-native-gifted-charts` +
+`expo-linear-gradient` (replaced by the hand-rolled `MoodFrequencyChart`).
+`expo-image` appears only as an `app.json` plugin.
+
+Keep `expo-crypto`, `expo-media-library`, `expo-linking`, `expo-updates` — F5,
+F4, B5, and Q9 need them.
+
+**Note** — this changes native dependencies, so it forces a new build rather than
+an OTA update. Land it with a batch of native work, not on its own.
+
+## [ ] H2 · Docs claim a chart library that's no longer used
+
+`CLAUDE.md`, `README.md`, and the comment at `lib/theme.ts:5` all still credit
+`react-native-gifted-charts`. `README.md` also advertises per-mood emoji, but
+`moodDefinitions.icon` is now always `''` — faces replaced it.
+
+## [ ] H3 · CI never runs the linter
+
+`npm run lint` exists; `.github/workflows/ci.yml` runs typecheck and tests only.
+
+## [ ] H4 · Test gaps in pure, breakable code
+
+`lib/grid.ts` (`addDays`, `startOfWeek`, `monthStartOffset` across DST and
+month/year boundaries) and `lib/color.ts` (`getReadableTextColor` contrast) are
+pure and untested. A backup export → import round-trip test would have caught B2.
+
+## [ ] H5 · No error boundary
+
+`app/_layout.tsx` handles migration failure only. Any render throw white-screens
+the app with no recovery path.

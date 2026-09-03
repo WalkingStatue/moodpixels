@@ -32,6 +32,10 @@ type Props = {
  * the user picked them — so two moods read as a clean diagonal half-and-half.
  * Single-mood and empty days stay plain Views: the SVG only mounts where a
  * split is actually needed, which matters on the year grid's ~370 cells.
+ *
+ * A FUTURE day is inert. The rule lives here rather than at each call site
+ * because the week, month and year grids all render cells past today, and every
+ * one of them used to hand the sheet a date that cannot have happened yet.
  */
 export function GridCell({
   size,
@@ -56,6 +60,7 @@ export function GridCell({
   return (
     <PressableScale
       onPress={onPress}
+      disabled={isFuture}
       activeScale={0.82}
       style={{
         width: size,
