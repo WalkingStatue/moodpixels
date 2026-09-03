@@ -25,6 +25,8 @@ import { useThemeColors } from '../../lib/theme';
 import { todayStr } from '../../lib/streaks';
 import { runExternalFlow } from '../../lib/appLock';
 import { useWeekStart } from '../../components/useWeekStart';
+import { shareCaption } from '../../lib/shareImage';
+import { saveToGallery } from '../../lib/gallery';
 import {
   MONTHS,
   MONTH_NAMES,
@@ -78,6 +80,15 @@ export default function HomeScreen() {
     now.getMonth() + 1,
   ]);
   const [yearShown, setYearShown] = useState(now.getFullYear());
+  /**
+   * True only while the image is being captured.
+   *
+   * The caption band is rendered for the capture and nothing else — the screen
+   * already has its own header, and a second title on it permanently would be
+   * clutter. Two frames are awaited before capturing so it has actually been
+   * laid out.
+   */
+  const [capturing, setCapturing] = useState(false);
   const [dayPickerOpen, setDayPickerOpen] = useState(false);
   const [weekPickerOpen, setWeekPickerOpen] = useState(false);
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
@@ -133,14 +144,43 @@ export default function HomeScreen() {
 
   const openDay = (date: string) => router.push(`/day/${date}`);
 
+  /** Capture the visible period, with the caption band shown for the shot. */
+  const capture = async (): Promise<string> => {
+    setCapturing(true);
+    try {
+      // Two frames: one for React to commit the band, one for the native side
+      // to lay it out. Capturing sooner catches the view without it.
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      return await captureRef(shareRef, { format: 'png', quality: 1 });
+    } finally {
+      setCapturing(false);
+    }
+  };
+
   const share = async () => {
     try {
-      const uri = await captureRef(shareRef, { format: 'png', quality: 1 });
+      const uri = await capture();
       // The share sheet backgrounds the app; runExternalFlow keeps the app lock
       // from treating the return trip as leaving.
       await runExternalFlow(() => Sharing.shareAsync(uri));
     } catch {
       toast.error('Could not share image');
+    }
+  };
+
+  const saveImage = async () => {
+    try {
+      const result = await saveToGallery(await capture());
+      if (result.status === 'saved') toast.success('Saved to your photos');
+      else if (result.status === 'denied') toast.error('Photo access is off for MoodPixels');
+      else {
+        console.error('Could not save the image', result.error);
+        toast.error('Could not save the image');
+      }
+    } catch {
+      toast.error('Could not save the image');
     }
   };
 
@@ -155,6 +195,16 @@ export default function HomeScreen() {
   }, [scope, selectedDate, weekAnchor, weekStartsOn, year, month, yearShown, dayMoods]);
 
   const loggedCount = scopeDates.filter((d) => dayMoods[d]?.length).length;
+
+  /** The date the shared caption should name, for the active scope. */
+  const captureReference =
+    scope === 'day'
+      ? selectedDate
+      : scope === 'week'
+        ? weekAnchor
+        : scope === 'month'
+          ? dateKey(year, month, 1)
+          : dateKey(yearShown, 1, 1);
 
   const scopeNotes = useMemo(
     () =>
@@ -413,7 +463,8 @@ export default function HomeScreen() {
       <ScreenHeader
         title="Your moods"
         subtitle="One pixel a day"
-        action={{ icon: 'share', onPress: share }}
+        action={{ icon: 'share', onPress: share, a11yLabel: 'Share this view as an image' }}
+        secondaryAction={{ icon: 'download', onPress: saveImage, a11yLabel: 'Save image to photos' }}
       />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 28 }}>
@@ -423,6 +474,7 @@ export default function HomeScreen() {
 
         {/* Only the period view is captured when sharing. */}
         <View ref={shareRef} collapsable={false} className="bg-background">
+          {capturing ? <ShareCaption scope={scope} reference={captureReference} count={loggedCount} /> : null}
           {scope === 'day'
             ? renderDay()
             : scope === 'week'
@@ -523,6 +575,33 @@ export default function HomeScreen() {
         onClose={() => setYearPickerOpen(false)}
       />
     </Screen>
+  );
+}
+
+/**
+ * Title band added to the shared image.
+ *
+ * Rendered only during capture — a grid of colours says nothing about whose
+ * year it is or which one, which is fine on your own phone and meaningless
+ * once it is sent to somebody.
+ */
+function ShareCaption({
+  scope,
+  reference,
+  count,
+}: {
+  scope: Scope;
+  reference: string;
+  count: number;
+}) {
+  const { title, subtitle } = shareCaption(scope, reference, count);
+  return (
+    <View className="px-screen pb-3">
+      <AppText variant="title3">{title}</AppText>
+      <AppText variant="caption" color="text-textMuted" className="mt-0.5">
+        {subtitle}
+      </AppText>
+    </View>
   );
 }
 

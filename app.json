@@ -36,7 +36,15 @@
       ],
       "expo-sqlite",
       "expo-sharing",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "MoodPixels saves your mood grid to your photos.",
+          "savePhotosPermission": "MoodPixels saves your mood grid to your photos.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "runtimeVersion": {
       "policy": "fingerprint"

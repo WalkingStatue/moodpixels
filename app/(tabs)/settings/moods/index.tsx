@@ -137,7 +137,7 @@ export default function MoodsListScreen() {
         title="Manage moods"
         compact
         onBack={() => router.back()}
-        action={{ icon: 'plus', onPress: addMood }}
+        action={{ icon: 'plus', onPress: addMood, a11yLabel: 'Add a mood' }}
       />
 
       <View className="px-screen">

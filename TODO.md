@@ -682,10 +682,27 @@ Decisions worth knowing:
 - Matched runs are tinted, not bolded: the note is set in Inter Regular and
   swapping weight mid-line reflows the paragraph.
 
-## [ ] F4 · Share output is a bare screenshot
+## [x] F4 · Share output is a bare screenshot
 
 `captureRef` grabs the period view with no title, year, or legend, and
 `expo-media-library` is installed but unused, so there's no save-to-gallery.
+
+**Landed** — a caption band (period + day count + "MoodPixels") is rendered
+INTO the capture and nowhere else: the screen already has a header, and a
+second permanent title on it would be clutter. Two animation frames are awaited
+before capturing, one for React to commit the band and one for the native side
+to lay it out — capturing sooner catches the view without it.
+
+Save-to-gallery uses `expo-media-library`, with permission requested at the
+point of use rather than on launch: a mood journal has no business asking for
+photo access until you press Save. A permanently-refused permission
+(`canAskAgain` false) reports that instead of silently doing nothing.
+
+`ScreenHeader` gained `secondaryAction`, and `Action` now separates the visible
+`label` from the spoken `a11yLabel` so an icon-only button is never silent.
+
+**Note** — this adds the `expo-media-library` config plugin, a native change.
+It costs no extra build: D8's `runtimeVersion` change already requires one.
 
 ## [ ] F5 · Encrypted / prompted backup
 
