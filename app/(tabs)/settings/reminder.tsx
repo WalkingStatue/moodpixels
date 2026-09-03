@@ -26,46 +26,57 @@ import {
   type ReminderTime,
 } from '../../../lib/reminder';
 
-/** A single +/- stepper for one time component. */
+/**
+ * A single +/- stepper for one time component.
+ *
+ * Stacked VERTICALLY — minus above, value, plus below — because three of these
+ * side by side in a row could not fit two 36px buttons plus a title-size value
+ * on a narrow screen, and the controls overlapped. A column also puts each
+ * button on its own line of travel, so a repeated tap cannot drift onto the
+ * neighbouring stepper.
+ */
 function Stepper({
   label,
   value,
   onChange,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (delta: number) => void;
+  /** Spoken instead of `value`, which is a bare number out of context. */
+  hint?: string;
 }) {
   const colors = useThemeColors();
+
+  const button = (delta: 1 | -1) => (
+    <PressableScale
+      onPress={() => onChange(delta)}
+      haptic
+      activeScale={0.88}
+      accessibilityRole="button"
+      accessibilityLabel={`${delta > 0 ? 'Increase' : 'Decrease'} ${label.toLowerCase()}`}
+      className="w-10 h-10 rounded-full items-center justify-center bg-surfaceAlt"
+    >
+      <IconSymbol name={delta > 0 ? 'plus' : 'minus'} size={16} color={colors.text} />
+    </PressableScale>
+  );
+
   return (
     <View className="items-center flex-1">
       <AppText variant="label" color="text-textMuted">
         {label}
       </AppText>
-      <View className="flex-row items-center mt-2">
-        <PressableScale
-          onPress={() => onChange(-1)}
-          haptic
-          activeScale={0.88}
-          accessibilityRole="button"
-          accessibilityLabel={`Decrease ${label.toLowerCase()}`}
-          className="w-9 h-9 rounded-full items-center justify-center bg-surfaceAlt"
+      <View className="items-center mt-2">
+        {button(1)}
+        <AppText
+          variant="title2"
+          className="my-1.5"
+          accessibilityLabel={hint ?? `${label} ${value}`}
         >
-          <IconSymbol name="minus" size={16} color={colors.text} />
-        </PressableScale>
-        <AppText variant="title2" className="mx-4">
           {value}
         </AppText>
-        <PressableScale
-          onPress={() => onChange(1)}
-          haptic
-          activeScale={0.88}
-          accessibilityRole="button"
-          accessibilityLabel={`Increase ${label.toLowerCase()}`}
-          className="w-9 h-9 rounded-full items-center justify-center bg-surfaceAlt"
-        >
-          <IconSymbol name="plus" size={16} color={colors.text} />
-        </PressableScale>
+        {button(-1)}
       </View>
     </View>
   );
@@ -179,7 +190,7 @@ export default function ReminderScreen() {
 
         <SectionLabel className="mt-8">Time</SectionLabel>
         <Card className="px-4 py-5">
-          <View className="flex-row">
+          <View className="flex-row items-start">
             <Stepper
               label="Hour"
               value={String(time.hour % 12 === 0 ? 12 : time.hour % 12)}
@@ -193,9 +204,14 @@ export default function ReminderScreen() {
             <Stepper
               label="AM / PM"
               value={time.hour < 12 ? 'AM' : 'PM'}
+              hint={time.hour < 12 ? 'Morning' : 'Afternoon'}
               onChange={() => changeHour(12)}
             />
           </View>
+
+          <AppText variant="caption" color="text-textFaint" className="text-center mt-3">
+            Reminder at {label}
+          </AppText>
         </Card>
 
         {dirty ? (

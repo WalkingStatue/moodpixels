@@ -2,7 +2,11 @@
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
     "strict": true,
-    "types": ["jest"],
+    // "node" is needed by __tests__/theme.test.ts, which reads global.css off
+    // disk to assert it agrees with the JS palette. @types/node is already
+    // present transitively; this only un-narrows `types`, which otherwise
+    // hides it.
+    "types": ["jest", "node"],
     "paths": {
       "@/*": [
         "./src/*"

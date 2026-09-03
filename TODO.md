@@ -319,6 +319,52 @@ H2.
 
 ---
 
+# Device-test findings (2026-09-03)
+
+Found by running Phase 2 on a device. Both were mine.
+
+## [x] D1 · Dark to light left the text near-white until reload
+
+Light to dark worked, which is why it survived review. The tell was that the
+background switched immediately (it comes from `useThemeColors()`, i.e. React
+state) while the text did not (`--text`, i.e. a CSS variable) — leaving
+near-white text on an already-light background.
+
+**Cause** — with the dark tokens under `.dark:root`, NativeWind re-resolves
+them when that rule STARTS applying but not when it stops. The cascade cannot
+be the mechanism for a scheme change.
+
+**Fix** — `ThemeVarsRoot` injects the tokens with NativeWind's `vars()` from
+React state, so they re-resolve in both directions. `lib/theme.ts` is now the
+single source: `themeCssVars()` derives the `R G B` triplets from the same hex
+palette the charts and tab bar already use. The stylesheet keeps its `:root` /
+`.dark:root` blocks as the first-paint default — belt and braces, the way
+`Screen` already handles safe area.
+
+Mounted ABOVE `ToastProvider`, because the toast renders as a sibling of the
+screens and tokens scoped further down would never reach it.
+
+`__tests__/theme.test.ts` now reads `global.css` off disk and asserts it agrees
+with the JS palette, token for token, replacing the "keep these in sync"
+comment that had been carrying that guarantee.
+
+## [x] D2 · Reminder +/- buttons overlapped
+
+Three steppers side by side could not fit two 36px buttons plus a title-size
+value on a narrow screen.
+
+**Fix** — each stepper is a column (plus, value, minus). Also puts each button
+on its own line of travel, so a repeated tap cannot drift onto the neighbouring
+stepper. Buttons went to 40px, and the card gained a "Reminder at 9:00 PM"
+confirmation line.
+
+## [ ] D3 · Change the mood from the header
+
+Requested during the device test. **Ambiguous — needs confirming which header
+before building.** See the open question in the session.
+
+---
+
 # Phase 3 — Features
 
 ## [ ] F1 · Mood valence — the chart that's currently impossible

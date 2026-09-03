@@ -23,7 +23,7 @@ import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
 import { isReminderResponse, reconcileReminder } from '../lib/reminder';
 import { todayStr } from '../lib/streaks';
 import { ToastProvider } from '../components/Toast';
-import { AppearanceProvider, useAppearance } from '../components/AppearanceProvider';
+import { AppearanceProvider, ThemeVarsRoot, useAppearance } from '../components/AppearanceProvider';
 import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
 import { Button } from '../components/Button';
@@ -53,9 +53,16 @@ export default function RootLayout() {
           the dark tokens apply at all.
         */}
         <AppearanceProvider>
-          <ToastProvider>
-            <RootContent />
-          </ToastProvider>
+          {/*
+            ThemeVarsRoot is ABOVE ToastProvider on purpose: the toast renders
+            as a sibling of the screens, so tokens scoped further down would
+            never reach it.
+          */}
+          <ThemeVarsRoot>
+            <ToastProvider>
+              <RootContent />
+            </ToastProvider>
+          </ThemeVarsRoot>
         </AppearanceProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -66,8 +73,8 @@ function RootContent() {
   const { success, error } = useAppMigrations();
   const router = useRouter();
   const { colorScheme } = useColorScheme();
-  // Held in `ready` below: applying a pinned dark theme after first paint is
-  // what makes a dark-mode install flash light on every cold start.
+  // `ready` below waits on appearanceReady: applying a pinned dark theme after
+  // first paint is what makes a dark-mode install flash light on cold start.
   const { ready: appearanceReady } = useAppearance();
   const colors = useThemeColors();
   const [fontsLoaded] = useFonts({
@@ -211,10 +218,10 @@ function RootContent() {
 
   if (!ready) {
     return (
-      <>
+      <View className="flex-1 bg-background">
         {statusBar}
         <LoadingState />
-      </>
+      </View>
     );
   }
 

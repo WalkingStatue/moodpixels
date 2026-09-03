@@ -1,10 +1,17 @@
 import { useColorScheme } from 'nativewind';
+import { hexToRgb } from './color';
 
 /**
  * Resolved palette for JS consumers that need color VALUES (not classNames):
  * charts (react-native-gifted-charts), the tab bar, StatusBar, SVG gradients.
  *
- * Keep these hex values in sync with the CSS variables in global/global.css.
+ * This is also the SOURCE of the CSS variables at runtime: `themeCssVars()`
+ * converts it to the `R G B` triplets `global/global.css` declares, and
+ * app/_layout.tsx injects the active scheme's set via NativeWind's `vars()`.
+ * The stylesheet's own `:root` / `.dark:root` blocks remain as the first-paint
+ * default, so the two must still agree — `__tests__/theme.test.ts` asserts it
+ * rather than trusting this comment.
+ *
  * Values are plain hex (never pre-alpha'd rgba) so both sides always agree —
  * apply opacity at the point of use instead.
  */
@@ -57,6 +64,36 @@ export const palette = {
 
 export type ThemeColors = { [K in keyof typeof palette.light]: string };
 export type ColorScheme = 'light' | 'dark';
+
+/** `surfaceSunken` -> `--surface-sunken`, matching global/global.css. */
+function cssVarName(key: string): string {
+  return `--${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
+}
+
+/**
+ * The palette as CSS custom properties, for NativeWind's `vars()`.
+ *
+ * Injected at the root of the tree in app/_layout.tsx so the tokens come from
+ * React state rather than from the stylesheet's cascade.
+ *
+ * This is not a nicety. With the dark tokens declared under `.dark:root`,
+ * NativeWind re-resolves them when that rule STARTS applying but not when it
+ * stops: switching dark -> light left `--text` at its near-white dark value
+ * over an already-light background, until the app was reloaded. Values that
+ * arrive as props re-resolve in both directions.
+ *
+ * Triplets, not hex, because tailwind.config.js reads them as
+ * `rgb(var(--x) / <alpha-value>)` to keep opacity utilities working.
+ */
+export function themeCssVars(scheme: ColorScheme): Record<string, string> {
+  const colors = palette[scheme];
+  const out: Record<string, string> = {};
+  for (const [key, hex] of Object.entries(colors)) {
+    const [r, g, b] = hexToRgb(hex);
+    out[cssVarName(key)] = `${r} ${g} ${b}`;
+  }
+  return out;
+}
 
 /**
  * Returns the resolved color palette for the active scheme.

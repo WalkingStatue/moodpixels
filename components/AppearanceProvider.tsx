@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Appearance } from 'react-native';
-import { useColorScheme } from 'nativewind';
+import { Appearance, View } from 'react-native';
+import { useColorScheme, vars } from 'nativewind';
+import { themeCssVars } from '../lib/theme';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_THEME_PREFERENCE,
@@ -106,4 +107,27 @@ export function useAppearance(): AppearanceContextValue {
   const value = useContext(AppearanceContext);
   if (!value) throw new Error('useAppearance must be used inside an AppearanceProvider');
   return value;
+}
+
+/**
+ * Supplies the design tokens as CSS variables, from React state.
+ *
+ * `global/global.css` declares the same tokens (`:root` light, `.dark:root`
+ * dark) and that remains the first-paint default — but it cannot be the only
+ * mechanism. NativeWind re-resolves variables when `.dark:root` STARTS
+ * applying and not when it stops, so switching dark -> light left `--text` at
+ * its near-white dark value over an already-light background until the app was
+ * reloaded. Light -> dark looked fine, which is why it survived review.
+ *
+ * Variables passed as a prop re-resolve in both directions. Mount this above
+ * everything that renders themed UI — including ToastProvider, whose toast is
+ * a sibling of the screens rather than a child of one.
+ */
+export function ThemeVarsRoot({ children }: { children: React.ReactNode }) {
+  const { scheme } = useAppearance();
+  return (
+    <View style={vars(themeCssVars(scheme))} className="flex-1 bg-background">
+      {children}
+    </View>
+  );
 }
