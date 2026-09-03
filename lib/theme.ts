@@ -1,5 +1,6 @@
 import { useColorScheme } from 'nativewind';
-import { hexToRgb } from './color';
+import { contrastRatio, hexToRgb, mixColors, preferredTextOn, withLightness } from './color';
+import { useAccentBase } from './accent';
 
 /**
  * Resolved palette for JS consumers that need color VALUES (not classNames):
@@ -65,6 +66,68 @@ export const palette = {
 export type ThemeColors = { [K in keyof typeof palette.light]: string };
 export type ColorScheme = 'light' | 'dark';
 
+/**
+ * How the accent is derived from a mood colour.
+ *
+ * The user's chosen profile face sets the app's accent, but a mood's raw hex
+ * cannot BE the accent: those colours are picked to look good as a filled grid
+ * cell, not behind a label. Pale ones (yellow, light cyan) would give
+ * unreadable buttons.
+ *
+ * So only the HUE is taken, and lightness is forced to a value that works for
+ * the scheme. These numbers were chosen by measuring every one of the 27 mood
+ * colours — `__tests__/accent.test.ts` asserts all of them clear WCAG AA
+ * (4.5:1) both against the surface behind them and against their own label.
+ */
+const ACCENT = {
+  light: { lightness: 28, softMix: 0.14, badgeTextLightness: 25 },
+  dark: { lightness: 68, softMix: 0.2, badgeTextLightness: 78 },
+} as const;
+
+/** Floor the saturation so a washed-out mood still reads as a colour, not grey. */
+const ACCENT_MIN_SATURATION = 38;
+
+/** The tokens an accent choice replaces. Everything else stays neutral. */
+export type AccentTokens = Pick<
+  ThemeColors,
+  'accent' | 'accentSoft' | 'accentContrast' | 'badgeBg' | 'badgeText'
+>;
+
+/**
+ * Build the accent tokens from one mood colour.
+ *
+ * `accentSoft` is mixed against the scheme's own background rather than
+ * expressed with alpha, matching how the static palette precomputes its tints —
+ * see the note in global/global.css.
+ */
+export function deriveAccent(baseHex: string, scheme: ColorScheme): AccentTokens {
+  const config = ACCENT[scheme];
+  const accent = withLightness(baseHex, config.lightness, ACCENT_MIN_SATURATION);
+  const soft = mixColors(palette[scheme].background, accent, config.softMix);
+
+  return {
+    accent,
+    accentSoft: soft,
+    accentContrast: preferredTextOn(accent),
+    badgeBg: soft,
+    badgeText: withLightness(baseHex, config.badgeTextLightness, 40),
+  };
+}
+
+/**
+ * The palette for a scheme, with the accent replaced when the user has chosen
+ * one. `accentBase` is a mood colour (see components/MoodFace/moodColors.ts);
+ * `null` keeps the built-in teal.
+ */
+export function resolveTheme(scheme: ColorScheme, accentBase: string | null): ThemeColors {
+  const base = palette[scheme];
+  if (!accentBase) return base;
+  return { ...base, ...deriveAccent(accentBase, scheme) };
+}
+
+/** Re-exported so tests and callers can measure what they build. */
+export { contrastRatio };
+
 /** `surfaceSunken` -> `--surface-sunken`, matching global/global.css. */
 function cssVarName(key: string): string {
   return `--${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`;
@@ -85,8 +148,11 @@ function cssVarName(key: string): string {
  * Triplets, not hex, because tailwind.config.js reads them as
  * `rgb(var(--x) / <alpha-value>)` to keep opacity utilities working.
  */
-export function themeCssVars(scheme: ColorScheme): Record<string, string> {
-  const colors = palette[scheme];
+export function themeCssVars(
+  scheme: ColorScheme,
+  accentBase: string | null = null,
+): Record<string, string> {
+  const colors = resolveTheme(scheme, accentBase);
   const out: Record<string, string> = {};
   for (const [key, hex] of Object.entries(colors)) {
     const [r, g, b] = hexToRgb(hex);
@@ -106,5 +172,8 @@ export function themeCssVars(scheme: ColorScheme): Record<string, string> {
  */
 export function useThemeColors(): ThemeColors {
   const { colorScheme } = useColorScheme();
-  return palette[colorScheme === 'dark' ? 'dark' : 'light'];
+  // The accent comes from a module-level store, not context, so this still
+  // works in any component and cannot throw outside a provider.
+  const accentBase = useAccentBase();
+  return resolveTheme(colorScheme === 'dark' ? 'dark' : 'light', accentBase);
 }

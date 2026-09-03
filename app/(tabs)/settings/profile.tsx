@@ -1,6 +1,6 @@
 import { View, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { AppText } from '../../../components/AppText';
@@ -11,15 +11,13 @@ import { PressableScale } from '../../../components/PressableScale';
 import { MoodFace, emotionMap } from '../../../components/MoodFace';
 import type { EmotionName } from '../../../components/MoodFace';
 import { useToast } from '../../../components/Toast';
+import { useAppearance } from '../../../components/AppearanceProvider';
 import { useThemeColors } from '../../../lib/theme';
 import {
-  DEFAULT_AVATAR_EMOTION,
   DEFAULT_DISPLAY_NAME,
   MAX_DISPLAY_NAME_LENGTH,
-  loadAvatarEmotion,
   loadDisplayName,
   normalizeDisplayName,
-  saveAvatarEmotion,
   saveDisplayName,
 } from '../../../lib/profile';
 
@@ -36,17 +34,33 @@ export default function ProfileScreen() {
   const toast = useToast();
   const colors = useThemeColors();
 
+  /*
+   * The face comes from the appearance context, not local state: it also sets
+   * the app's accent colour, so picking one has to repaint every screen — and
+   * this screen shows the result live rather than on save.
+   */
+  const { avatar: emotion, setAvatar: setEmotion } = useAppearance();
   const [name, setName] = useState('');
-  const [emotion, setEmotion] = useState<EmotionName>(DEFAULT_AVATAR_EMOTION);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  /**
+   * The face this screen opened with.
+   *
+   * Picking one applies and persists immediately — that is what makes the
+   * accent repaint live — so Cancel has to put it back explicitly rather than
+   * just discarding local state.
+   */
+  const originalEmotion = useRef<EmotionName | null>(null);
 
   useEffect(() => {
-    Promise.all([loadDisplayName(), loadAvatarEmotion()]).then(([storedName, storedEmotion]) => {
+    if (originalEmotion.current === null) originalEmotion.current = emotion;
+  }, [emotion]);
+
+  useEffect(() => {
+    loadDisplayName().then((storedName) => {
       // The default name is a placeholder, not a value — showing it in the
       // field would make every user look like they had typed "You".
       setName(storedName === DEFAULT_DISPLAY_NAME ? '' : storedName);
-      setEmotion(storedEmotion);
       setLoaded(true);
     });
   }, []);
@@ -54,7 +68,8 @@ export default function ProfileScreen() {
   const save = async () => {
     setSaving(true);
     try {
-      await Promise.all([saveDisplayName(name), saveAvatarEmotion(emotion)]);
+      // The face is already saved by setAvatar — only the name is pending.
+      await saveDisplayName(name);
       toast.success('Profile saved');
       router.back();
     } catch (e) {
@@ -65,11 +80,17 @@ export default function ProfileScreen() {
     }
   };
 
+  const cancel = () => {
+    const original = originalEmotion.current;
+    if (original && original !== emotion) setEmotion(original);
+    router.back();
+  };
+
   const preview = normalizeDisplayName(name) || DEFAULT_DISPLAY_NAME;
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScreenHeader title="Your profile" compact onBack={() => router.back()} />
+      <ScreenHeader title="Your profile" compact onBack={cancel} />
 
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Live preview — the whole point of the screen. */}
@@ -102,6 +123,9 @@ export default function ProfileScreen() {
           />
 
           <SectionLabel className="mt-8">Face</SectionLabel>
+          <AppText variant="caption" color="text-textFaint" className="mb-2">
+            Also sets the app’s accent colour — buttons, tabs and highlights.
+          </AppText>
         </View>
 
         <View className="px-screen">
@@ -134,9 +158,9 @@ export default function ProfileScreen() {
         <View className="px-screen">
           <Card className="mt-4 px-4 py-3.5">
             <AppText variant="caption" color="text-textMuted">
-              Only used here and on the Settings header. Leave the name blank to go back to
-              “{DEFAULT_DISPLAY_NAME}”. Like everything else in MoodPixels, it never leaves this
-              device.
+              Your name appears here and on the Settings header; your face also tints the app. Leave
+              the name blank to go back to “{DEFAULT_DISPLAY_NAME}”. Like everything else in
+              MoodPixels, none of it leaves this device.
             </AppText>
           </Card>
         </View>
@@ -146,7 +170,7 @@ export default function ProfileScreen() {
 
       <View className="px-screen pt-3 flex-row border-t border-border" style={{ gap: 12 }}>
         <View className="flex-1">
-          <Button title="Cancel" variant="secondary" fullWidth onPress={() => router.back()} />
+          <Button title="Cancel" variant="secondary" fullWidth onPress={cancel} />
         </View>
         <View className="flex-1">
           <Button title="Save" leftIcon="check" fullWidth loading={saving} onPress={save} />

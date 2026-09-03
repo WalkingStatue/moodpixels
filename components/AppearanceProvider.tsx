@@ -2,6 +2,14 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Appearance, View } from 'react-native';
 import { useColorScheme, vars } from 'nativewind';
 import { themeCssVars } from '../lib/theme';
+import { setAccentBase, useAccentBase } from '../lib/accent';
+import { moodColors } from './MoodFace';
+import type { EmotionName } from './MoodFace';
+import {
+  DEFAULT_AVATAR_EMOTION,
+  loadAvatarEmotion,
+  saveAvatarEmotion,
+} from '../lib/profile';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   DEFAULT_THEME_PREFERENCE,
@@ -18,7 +26,14 @@ type AppearanceContextValue = {
   /** What is actually on screen right now. */
   scheme: ResolvedScheme;
   setPreference: (next: ThemePreference) => void;
-  /** False until the stored preference has been read and applied. */
+  /**
+   * The profile face. Lives here rather than in the screen that edits it
+   * because it also sets the app's accent colour, so a change has to reach
+   * every screen at once.
+   */
+  avatar: EmotionName;
+  setAvatar: (next: EmotionName) => void;
+  /** False until the stored preferences have been read and applied. */
   ready: boolean;
 };
 
@@ -40,22 +55,26 @@ const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 export function AppearanceProvider({ children }: { children: React.ReactNode }) {
   const { colorScheme, setColorScheme } = useColorScheme();
   const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
+  const [avatar, setAvatarState] = useState<EmotionName>(DEFAULT_AVATAR_EMOTION);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
 
-    AsyncStorage.getItem(THEME_KEY)
-      .then((stored) => {
+    Promise.all([AsyncStorage.getItem(THEME_KEY), loadAvatarEmotion()])
+      .then(([storedTheme, storedAvatar]) => {
         if (cancelled) return;
-        const parsed = parseThemePreference(stored);
+        const parsed = parseThemePreference(storedTheme);
         setPreferenceState(parsed);
         setColorScheme(parsed);
+        setAvatarState(storedAvatar);
+        setAccentBase(moodColors[storedAvatar]);
       })
       .catch((e) => {
         // A failed read is not worth blocking launch over: fall through to
-        // following the system, which is the default anyway.
-        console.error('Could not read the appearance preference', e);
+        // following the system with the built-in accent, which is the default
+        // anyway.
+        console.error('Could not read the appearance preferences', e);
       })
       .finally(() => {
         if (!cancelled) setReady(true);
@@ -78,6 +97,17 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     [setColorScheme],
   );
 
+  const setAvatar = useCallback((next: EmotionName) => {
+    setAvatarState(next);
+    // Pushed into the accent store immediately, so every screen repaints on
+    // this render rather than on the next launch.
+    setAccentBase(moodColors[next]);
+    saveAvatarEmotion(next).catch((e) => {
+      // The change is already applied; only its persistence failed.
+      console.error('Could not save the profile face', e);
+    });
+  }, []);
+
   /*
    * NativeWind reports the RESOLVED scheme, which is what the palette needs.
    * `Appearance.getColorScheme()` is the fallback for the first render, before
@@ -89,8 +119,8 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
   }, [colorScheme, preference]);
 
   const value = useMemo(
-    () => ({ preference, scheme, setPreference, ready }),
-    [preference, scheme, setPreference, ready],
+    () => ({ preference, scheme, setPreference, avatar, setAvatar, ready }),
+    [preference, scheme, setPreference, avatar, setAvatar, ready],
   );
 
   return <AppearanceContext.Provider value={value}>{children}</AppearanceContext.Provider>;
@@ -125,8 +155,9 @@ export function useAppearance(): AppearanceContextValue {
  */
 export function ThemeVarsRoot({ children }: { children: React.ReactNode }) {
   const { scheme } = useAppearance();
+  const accentBase = useAccentBase();
   return (
-    <View style={vars(themeCssVars(scheme))} className="flex-1 bg-background">
+    <View style={vars(themeCssVars(scheme, accentBase))} className="flex-1 bg-background">
       {children}
     </View>
   );

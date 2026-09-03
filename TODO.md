@@ -414,6 +414,52 @@ covered by `__tests__/seed.test.ts`, the same split as `lib/backup.ts`.
 alias the seed should fix. Such a row gets renamed once on the next bump and is
 protected from then on.
 
+## [x] D5 · The app's accent follows the profile face
+
+Asked as "if I change the mood in the header the whole theme colour changes —
+is that a very big change?" It was not, because D1 had just routed all twenty
+tokens through `themeCssVars()`; a commit earlier it would have been.
+
+**Landed** — `deriveAccent(moodHex, scheme)` builds `accent`, `accentSoft`,
+`accentContrast`, `badgeBg` and `badgeText` from the chosen face's mood colour.
+Neutrals, `danger` and `success` are untouched: a red that is not red stops
+reading as a warning.
+
+Only the HUE is taken. A mood's raw hex is chosen to look good as a filled grid
+cell, not behind a label — pale ones (yellow, light cyan) would give unreadable
+buttons — so lightness is forced per scheme (28 light, 68 dark) with a
+saturation floor so a washed-out mood still reads as a colour rather than grey.
+Those numbers were measured, not guessed: `__tests__/accent.test.ts` asserts
+all 27 moods clear WCAG AA (4.5:1) on their own label, against the surface
+behind them, and for the badge on its tint — reporting every failure at once so
+retuning has the worst case to hand.
+
+The avatar moved into `AppearanceProvider` so a change repaints every screen on
+the same render. `lib/accent.ts` holds it in a module-level store rather than
+context, because `lib/theme.ts` has to read it and a context would close the
+`lib` -> `components` loop into a cycle. `useThemeColors()` therefore keeps
+working in any component and still cannot throw outside a provider.
+
+Picking a face applies and persists immediately — that is what makes the
+repaint live — so Cancel restores the face the screen opened with.
+
+## [ ] D6 · `getReadableTextColor` switches at the wrong threshold
+
+Found while measuring D5. It picks black or white by testing relative
+luminance `> 0.5`, but the true crossover is ~0.179: contrast against white is
+`1.05 / (L + 0.05)` and against black `(L + 0.05) / 0.05`, equal at `L ≈
+0.179`. Every colour between the two gets white text where black would read
+better — on a mid-tone that is a 1.9:1 label instead of 5.9:1.
+
+`preferredTextOn()` in `lib/color.ts` does it correctly and is what D5 uses.
+`getReadableTextColor` was deliberately left alone: `MoodFace` derives its
+feature strokes from it, so changing the threshold changes how existing faces
+look.
+
+**Fix** — switch `MoodFace` to `preferredTextOn` and delete
+`getReadableTextColor`, as one deliberate visual change reviewed on a device.
+Not urgent, but it is a real contrast bug on mid-tone moods.
+
 ---
 
 # Phase 3 — Features

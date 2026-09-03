@@ -9,10 +9,51 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
+/** WCAG relative luminance of a hex color (0 = black, 1 = white). */
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255);
+  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * WCAG contrast ratio between two colors, from 1 (identical) to 21
+ * (black on white). 4.5 is the AA threshold for body text, 3 for large text
+ * and for UI component boundaries.
+ */
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const [light, dark] = la > lb ? [la, lb] : [lb, la];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+export const NEAR_BLACK = '#18181B';
+export const NEAR_WHITE = '#FFFFFF';
+
+/**
+ * Pick whichever of near-black / white ACTUALLY contrasts more against `hex`.
+ *
+ * Prefer this to `getReadableTextColor`, which switches at a relative
+ * luminance of 0.5. The true crossover is ~0.179 — contrast against white is
+ * `1.05 / (L + 0.05)` and against black `(L + 0.05) / 0.05`, equal when
+ * `L ≈ 0.179` — so every colour between the two thresholds gets white text
+ * where black would read better. On a mid-tone accent that is the difference
+ * between a 1.9:1 label and a 5.9:1 one.
+ */
+export function preferredTextOn(hex: string): typeof NEAR_BLACK | typeof NEAR_WHITE {
+  return contrastRatio(hex, NEAR_BLACK) >= contrastRatio(hex, NEAR_WHITE) ? NEAR_BLACK : NEAR_WHITE;
+}
+
 /**
  * Pick a readable text color (#18181B near-black or #FFFFFF white) to render
  * ON TOP of an arbitrary background color, using WCAG relative luminance.
  * Fixes unreadable white labels on light mood colors (e.g. yellow, cyan).
+ *
+ * NOTE: switches at luminance 0.5 rather than the true ~0.179 crossover, so it
+ * is not optimal for mid-tone colours — see `preferredTextOn`. Kept as-is
+ * because MoodFace derives its feature strokes from it and changing the
+ * threshold changes how existing faces look; tracked in TODO.md.
  */
 export function getReadableTextColor(backgroundHex: string): '#18181B' | '#FFFFFF' {
   const [r, g, b] = hexToRgb(backgroundHex).map((c) => c / 255);
