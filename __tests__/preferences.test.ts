@@ -17,13 +17,20 @@ import {
   weekStartLabel,
 } from '../lib/weekStart';
 import {
+  DEFAULT_AVATAR_EMOTION,
   DEFAULT_DISPLAY_NAME,
   MAX_DISPLAY_NAME_LENGTH,
+  avatarOrDefault,
   displayNameOrDefault,
+  isEmotionName,
+  loadAvatarEmotion,
   loadDisplayName,
   normalizeDisplayName,
+  saveAvatarEmotion,
   saveDisplayName,
 } from '../lib/profile';
+import { emotionMap } from '../components/MoodFace';
+import type { EmotionName } from '../components/MoodFace';
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -157,5 +164,46 @@ describe('display name', () => {
 
   it('loads the placeholder when nothing was ever set', async () => {
     expect(await loadDisplayName()).toBe(DEFAULT_DISPLAY_NAME);
+  });
+});
+
+// ─── D3 · avatar face ──────────────────────────────────────────────────────
+
+describe('avatar emotion', () => {
+  const ALL = Object.keys(emotionMap) as EmotionName[];
+
+  it('accepts every real emotion', () => {
+    for (const emotion of ALL) expect(isEmotionName(emotion)).toBe(true);
+    expect(ALL.length).toBeGreaterThan(20);
+  });
+
+  it('rejects anything that is not one', () => {
+    for (const value of ['Calm', 'ecstatic', '', null, undefined, 0, {}]) {
+      expect(isEmotionName(value)).toBe(false);
+    }
+  });
+
+  it('falls back rather than rendering a face with no configuration', () => {
+    // An emotion removed in a later version, or a corrupted write.
+    for (const value of [null, undefined, '', 'ecstatic']) {
+      expect(avatarOrDefault(value)).toBe(DEFAULT_AVATAR_EMOTION);
+    }
+  });
+
+  it('keeps a stored emotion', () => {
+    expect(avatarOrDefault('happy')).toBe('happy');
+  });
+
+  it('round-trips through storage', async () => {
+    await saveAvatarEmotion('excited');
+    expect(await loadAvatarEmotion()).toBe('excited');
+  });
+
+  it('loads the default when nothing was ever set', async () => {
+    expect(await loadAvatarEmotion()).toBe(DEFAULT_AVATAR_EMOTION);
+  });
+
+  it('has a default that is a real emotion', () => {
+    expect(isEmotionName(DEFAULT_AVATAR_EMOTION)).toBe(true);
   });
 });

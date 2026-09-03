@@ -10,8 +10,11 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { emotionMap } from '../components/MoodFace';
+import type { EmotionName } from '../components/MoodFace';
 
 export const PROFILE_NAME_KEY = 'moodpixels_profile_name';
+export const PROFILE_AVATAR_KEY = 'moodpixels_profile_avatar';
 
 /** Shown when no name has been set. */
 export const DEFAULT_DISPLAY_NAME = 'You';
@@ -56,4 +59,39 @@ export async function saveDisplayName(name: string): Promise<string> {
     await AsyncStorage.removeItem(PROFILE_NAME_KEY);
   }
   return cleaned || DEFAULT_DISPLAY_NAME;
+}
+
+
+// ─── Avatar face ────────────────────────────────────────────────────────────
+
+/**
+ * The face on the Settings card was hardcoded to `calm`, next to a name the
+ * user can now set. No colour is stored alongside it: `MoodFace` falls back to
+ * the emotion's own palette colour, which keeps a mood's face and its grid
+ * cell from ever disagreeing about what, say, "calm" looks like.
+ */
+export const DEFAULT_AVATAR_EMOTION: EmotionName = 'calm';
+
+export function isEmotionName(value: unknown): value is EmotionName {
+  return typeof value === 'string' && value in emotionMap;
+}
+
+/**
+ * Fall back for anything unrecognised — an emotion removed in a later version,
+ * or a corrupted write — rather than rendering a face with no configuration.
+ */
+export function avatarOrDefault(stored: string | null | undefined): EmotionName {
+  return isEmotionName(stored) ? stored : DEFAULT_AVATAR_EMOTION;
+}
+
+export async function loadAvatarEmotion(): Promise<EmotionName> {
+  try {
+    return avatarOrDefault(await AsyncStorage.getItem(PROFILE_AVATAR_KEY));
+  } catch {
+    return DEFAULT_AVATAR_EMOTION;
+  }
+}
+
+export async function saveAvatarEmotion(emotion: EmotionName): Promise<void> {
+  await AsyncStorage.setItem(PROFILE_AVATAR_KEY, emotion);
 }

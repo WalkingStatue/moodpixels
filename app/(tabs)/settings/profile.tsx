@@ -1,4 +1,4 @@
-import { View, TextInput } from 'react-native';
+import { View, ScrollView, TextInput } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Screen } from '../../../components/Screen';
@@ -7,16 +7,29 @@ import { AppText } from '../../../components/AppText';
 import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
-import { MoodFace } from '../../../components/MoodFace';
+import { PressableScale } from '../../../components/PressableScale';
+import { MoodFace, emotionMap } from '../../../components/MoodFace';
+import type { EmotionName } from '../../../components/MoodFace';
 import { useToast } from '../../../components/Toast';
 import { useThemeColors } from '../../../lib/theme';
 import {
+  DEFAULT_AVATAR_EMOTION,
   DEFAULT_DISPLAY_NAME,
   MAX_DISPLAY_NAME_LENGTH,
+  loadAvatarEmotion,
   loadDisplayName,
   normalizeDisplayName,
+  saveAvatarEmotion,
   saveDisplayName,
 } from '../../../lib/profile';
+
+const EMOTIONS = Object.keys(emotionMap) as EmotionName[];
+
+/** Turn `lowEnergy` into "Low energy" for the picker's caption. */
+function emotionLabel(emotion: EmotionName): string {
+  const spaced = emotion.replace(/([A-Z])/g, ' $1').toLowerCase().trim();
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -24,14 +37,16 @@ export default function ProfileScreen() {
   const colors = useThemeColors();
 
   const [name, setName] = useState('');
+  const [emotion, setEmotion] = useState<EmotionName>(DEFAULT_AVATAR_EMOTION);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    loadDisplayName().then((stored) => {
-      // The default is a placeholder, not a value — showing it in the field
-      // would make every user look like they had typed "You".
-      setName(stored === DEFAULT_DISPLAY_NAME ? '' : stored);
+    Promise.all([loadDisplayName(), loadAvatarEmotion()]).then(([storedName, storedEmotion]) => {
+      // The default name is a placeholder, not a value — showing it in the
+      // field would make every user look like they had typed "You".
+      setName(storedName === DEFAULT_DISPLAY_NAME ? '' : storedName);
+      setEmotion(storedEmotion);
       setLoaded(true);
     });
   }, []);
@@ -39,12 +54,12 @@ export default function ProfileScreen() {
   const save = async () => {
     setSaving(true);
     try {
-      await saveDisplayName(name);
-      toast.success('Name saved');
+      await Promise.all([saveDisplayName(name), saveAvatarEmotion(emotion)]);
+      toast.success('Profile saved');
       router.back();
     } catch (e) {
-      console.error('Could not save the name', e);
-      toast.error('Could not save your name');
+      console.error('Could not save the profile', e);
+      toast.error('Could not save your profile');
     } finally {
       setSaving(false);
     }
@@ -54,40 +69,80 @@ export default function ProfileScreen() {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <ScreenHeader title="Your name" compact onBack={() => router.back()} />
+      <ScreenHeader title="Your profile" compact onBack={() => router.back()} />
 
-      <View className="flex-1 px-screen">
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        {/* Live preview — the whole point of the screen. */}
         <View className="items-center py-4">
-          <MoodFace emotion="calm" size={96} />
+          <MoodFace emotion={emotion} size={96} />
           <AppText variant="title3" className="mt-3" numberOfLines={1}>
             {preview}
           </AppText>
+          <AppText variant="caption" color="text-textFaint" className="mt-0.5">
+            {emotionLabel(emotion)}
+          </AppText>
         </View>
 
-        <SectionLabel className="mt-2">Name</SectionLabel>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder={DEFAULT_DISPLAY_NAME}
-          placeholderTextColor={colors.textFaint}
-          maxLength={MAX_DISPLAY_NAME_LENGTH}
-          autoCapitalize="words"
-          autoCorrect={false}
-          editable={loaded}
-          returnKeyType="done"
-          onSubmitEditing={save}
-          className="bg-surface border border-border rounded-xl px-4 h-12 text-body text-text"
-          style={{ fontFamily: 'Inter_400Regular' }}
-        />
+        <View className="px-screen">
+          <SectionLabel className="mt-2">Name</SectionLabel>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder={DEFAULT_DISPLAY_NAME}
+            placeholderTextColor={colors.textFaint}
+            maxLength={MAX_DISPLAY_NAME_LENGTH}
+            autoCapitalize="words"
+            autoCorrect={false}
+            editable={loaded}
+            returnKeyType="done"
+            onSubmitEditing={save}
+            accessibilityLabel="Your name"
+            className="bg-surface border border-border rounded-xl px-4 h-12 text-body text-text"
+            style={{ fontFamily: 'Inter_400Regular' }}
+          />
 
-        <Card className="mt-4 px-4 py-3.5">
-          <AppText variant="caption" color="text-textMuted">
-            Only used on this screen and the Settings header. Leave it blank to go back to
-            “{DEFAULT_DISPLAY_NAME}”. Like everything else in MoodPixels, it never leaves this
-            device.
-          </AppText>
-        </Card>
-      </View>
+          <SectionLabel className="mt-8">Face</SectionLabel>
+        </View>
+
+        <View className="px-screen">
+          {/* A wrap grid, not a horizontal rail: all 27 faces are visible at
+              once, so picking one does not mean scrolling blindly sideways.
+              Matches the mood editor's picker. */}
+          <View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
+            {EMOTIONS.map((option) => (
+              <View key={option} style={{ width: '20%' }} className="px-1 mb-2">
+                <PressableScale
+                  onPress={() => setEmotion(option)}
+                  haptic
+                  activeScale={0.9}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: emotion === option }}
+                  accessibilityLabel={emotionLabel(option)}
+                  className={`items-center py-2 rounded-2xl border ${
+                    emotion === option ? 'border-accent bg-accentSoft' : 'border-border bg-surface'
+                  }`}
+                >
+                  {/* No colour override: MoodFace uses the emotion's own
+                      palette colour, so the face reads as itself. */}
+                  <MoodFace emotion={option} size={40} />
+                </PressableScale>
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View className="px-screen">
+          <Card className="mt-4 px-4 py-3.5">
+            <AppText variant="caption" color="text-textMuted">
+              Only used here and on the Settings header. Leave the name blank to go back to
+              “{DEFAULT_DISPLAY_NAME}”. Like everything else in MoodPixels, it never leaves this
+              device.
+            </AppText>
+          </Card>
+        </View>
+
+        <View className="h-6" />
+      </ScrollView>
 
       <View className="px-screen pt-3 flex-row border-t border-border" style={{ gap: 12 }}>
         <View className="flex-1">

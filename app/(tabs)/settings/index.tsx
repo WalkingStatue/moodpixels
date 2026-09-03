@@ -17,7 +17,13 @@ import { SectionLabel } from '../../../components/SectionLabel';
 import { PressableScale } from '../../../components/PressableScale';
 import { useToast } from '../../../components/Toast';
 import { MONTH_NAMES, parseDate } from '../../../lib/grid';
-import { DEFAULT_DISPLAY_NAME, loadDisplayName } from '../../../lib/profile';
+import {
+  DEFAULT_AVATAR_EMOTION,
+  DEFAULT_DISPLAY_NAME,
+  loadAvatarEmotion,
+  loadDisplayName,
+} from '../../../lib/profile';
+import type { EmotionName } from '../../../components/MoodFace';
 import { useAppearance } from '../../../components/AppearanceProvider';
 import { themePreferenceLabel } from '../../../lib/appearance';
 
@@ -27,6 +33,7 @@ export default function SettingsScreen() {
   const { preference } = useAppearance();
   const toast = useToast();
   const [displayName, setDisplayName] = useState(DEFAULT_DISPLAY_NAME);
+  const [avatar, setAvatar] = useState<EmotionName>(DEFAULT_AVATAR_EMOTION);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   /*
@@ -65,11 +72,12 @@ export default function SettingsScreen() {
     }
   };
 
-  // Re-read on focus, not just on mount: the name is edited on a pushed screen
-  // and this one stays mounted underneath it.
+  // Re-read on focus, not just on mount: the profile is edited on a pushed
+  // screen and this one stays mounted underneath it.
   useFocusEffect(
     useCallback(() => {
       loadDisplayName().then(setDisplayName);
+      loadAvatarEmotion().then(setAvatar);
     }, []),
   );
 
@@ -92,9 +100,9 @@ export default function SettingsScreen() {
           haptic
           activeScale={0.99}
           accessibilityRole="button"
-          accessibilityLabel={`Edit your name, currently ${displayName}`}
+          accessibilityLabel={`Edit your profile, currently ${displayName}`}
         >
-          <ProfileCard name={displayName} subtitle={subtitle} badge="Local only" emotion="calm" />
+          <ProfileCard name={displayName} subtitle={subtitle} badge="Local only" emotion={avatar} />
         </PressableScale>
 
         <SectionLabel className="mt-8">Preferences</SectionLabel>

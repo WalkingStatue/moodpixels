@@ -358,10 +358,22 @@ on its own line of travel, so a repeated tap cannot drift onto the neighbouring
 stepper. Buttons went to 40px, and the card gained a "Reminder at 9:00 PM"
 confirmation line.
 
-## [ ] D3 · Change the mood from the header
+## [x] D3 · Change the mood from the header
 
-Requested during the device test. **Ambiguous — needs confirming which header
-before building.** See the open question in the session.
+The avatar on the Settings profile card was hardcoded to `calm`, sitting next
+to a name Q8 had just made editable — the card was still half placeholder.
+
+**Decided** — the Settings profile card (not the grid header or the day sheet).
+**Landed** — `/settings/profile` becomes a profile editor rather than a name
+editor: the same 27-face wrap grid the mood editor uses, with a live preview and
+the emotion's name under it. No colour is stored with the choice, because
+`MoodFace` falls back to the emotion's own palette colour — storing one would
+let a face and its grid cell disagree about what "calm" looks like.
+
+An unrecognised stored emotion falls back to the default rather than rendering
+a face with no configuration, which matters the first time an emotion is
+renamed or removed. The screen and the picker rows are labelled for a screen
+reader (`radio` role with selected state).
 
 ---
 
