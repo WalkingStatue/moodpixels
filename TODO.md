@@ -70,7 +70,7 @@ version still imports.
 - Future Drizzle migrations that rebuild a table now run under enforced foreign
   keys. Watch the first one that does.
 
-## [ ] B3 · App lock fires on return from share sheet / file picker
+## [x] B3 · App lock fires on return from share sheet / file picker
 
 `app/_layout.tsx:99` re-locks on every `background → active` transition.
 `Sharing.shareAsync` (grid share, backup export) and `DocumentPicker` both
@@ -83,6 +83,19 @@ switch doesn't re-prompt. Guard against the re-entrant case where the
 `AppState` handler fires while `authenticate()` is still pending.
 **Done when** — export/import/share round-trips don't re-prompt; a genuine
 return after the grace window does.
+**Landed** — `lib/appLock.ts` owns the policy: `runExternalFlow()` wraps the
+three calls that hand control to another app (grid share, backup export, backup
+import), and `relockDecision()` is a pure function covered by
+`__tests__/appLock.test.ts`. `app/_layout.tsx` now distinguishes `background`
+from `inactive` — the latter is the app-switcher preview and the biometric
+prompt itself, which never counted as leaving — and guards re-entrant prompts
+with an in-flight flag. `APP_LOCK_KEY` is defined once instead of in two files.
+A 20s grace window covers glancing at a notification; the app-lock screen says
+so rather than promising a prompt on every return.
+
+**Still device-only verification** — the grace window and the share round trip
+both need a real build to confirm; the unit tests cover the decision, not the
+`AppState` sequence Android actually emits.
 
 ## [ ] B4 · Daily reminder is never re-verified
 

@@ -16,6 +16,7 @@ import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
 import { buildBackup, backupFileName, parseBackup } from '../../../lib/backup';
+import { runExternalFlow } from '../../../lib/appLock';
 
 export default function BackupScreen() {
   const router = useRouter();
@@ -44,10 +45,15 @@ export default function BackupScreen() {
         toast.error('Sharing is not available on this device');
         return;
       }
-      await Sharing.shareAsync(file.uri, {
-        mimeType: 'application/json',
-        dialogTitle: 'Save your MoodPixels backup',
-      });
+      // Both the share sheet and the picker below hand control to another app.
+      // runExternalFlow exempts the round trip from the app lock, which used to
+      // demand a fingerprint for the crime of saving a backup.
+      await runExternalFlow(() =>
+        Sharing.shareAsync(file.uri, {
+          mimeType: 'application/json',
+          dialogTitle: 'Save your MoodPixels backup',
+        }),
+      );
     } catch (e) {
       console.error('Export failed', e);
       toast.error('Export failed');
@@ -58,10 +64,12 @@ export default function BackupScreen() {
 
   const importData = async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({
-        type: 'application/json',
-        copyToCacheDirectory: true,
-      });
+      const result = await runExternalFlow(() =>
+        DocumentPicker.getDocumentAsync({
+          type: 'application/json',
+          copyToCacheDirectory: true,
+        }),
+      );
       if (result.canceled || !result.assets?.length) return;
 
       setImporting(true);

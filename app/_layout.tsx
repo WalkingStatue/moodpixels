@@ -19,6 +19,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
+import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
 import { ToastProvider } from '../components/Toast';
 import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
@@ -64,11 +65,28 @@ function RootContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const appState = useRef(AppState.currentState);
+  /**
+   * When the app last went to BACKGROUND, or null if it hasn't.
+   *
+   * Tracked separately from `appState` because `inactive` is not leaving: iOS
+   * reports it for the app-switcher preview and for an incoming-call banner,
+   * and the biometric prompt itself can pass through it. Only a real background
+   * starts the grace window.
+   */
+  const backgroundedAt = useRef<number | null>(null);
+  /** Guards against a second prompt while one is already on screen. */
+  const authInFlight = useRef(false);
 
   const authenticate = async (promptMessage: string) => {
-    const result = await LocalAuthentication.authenticateAsync({ promptMessage });
-    setIsAuthenticated(result.success);
-    return result.success;
+    if (authInFlight.current) return false;
+    authInFlight.current = true;
+    try {
+      const result = await LocalAuthentication.authenticateAsync({ promptMessage });
+      setIsAuthenticated(result.success);
+      return result.success;
+    } finally {
+      authInFlight.current = false;
+    }
   };
 
   useEffect(() => {
@@ -80,7 +98,7 @@ function RootContent() {
         console.error('Failed to seed db', e);
       }
 
-      const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
+      const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
       if (lockVal === 'true') {
         await authenticate('Authenticate to access MoodPixels');
       } else {
@@ -93,14 +111,24 @@ function RootContent() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
-      if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
-        const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
-        if (lockVal === 'true') {
-          setIsAuthenticated(false);
-          await authenticate('Authenticate to resume MoodPixels');
-        }
-      }
+      const previous = appState.current;
       appState.current = nextAppState;
+
+      if (nextAppState === 'background') {
+        backgroundedAt.current = Date.now();
+        return;
+      }
+      if (nextAppState !== 'active' || previous === 'active') return;
+
+      const decision = relockDecision({ backgroundedAt: backgroundedAt.current });
+      backgroundedAt.current = null;
+      if (decision !== 'relock') return;
+
+      const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
+      if (lockVal !== 'true') return;
+
+      setIsAuthenticated(false);
+      await authenticate('Authenticate to resume MoodPixels');
     });
     return () => subscription.remove();
   }, []);

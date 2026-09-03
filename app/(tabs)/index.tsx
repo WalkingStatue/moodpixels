@@ -23,6 +23,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { useToast } from '../../components/Toast';
 import { useThemeColors } from '../../lib/theme';
 import { todayStr } from '../../lib/streaks';
+import { runExternalFlow } from '../../lib/appLock';
 import {
   MONTHS,
   MONTH_NAMES,
@@ -131,7 +132,9 @@ export default function HomeScreen() {
   const share = async () => {
     try {
       const uri = await captureRef(shareRef, { format: 'png', quality: 1 });
-      await Sharing.shareAsync(uri);
+      // The share sheet backgrounds the app; runExternalFlow keeps the app lock
+      // from treating the return trip as leaving.
+      await runExternalFlow(() => Sharing.shareAsync(uri));
     } catch {
       toast.error('Could not share image');
     }
