@@ -1,0 +1,1 @@
+ALTER TABLE `mood_definitions` ADD `valence` integer DEFAULT 0 NOT NULL;

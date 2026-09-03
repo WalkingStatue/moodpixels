@@ -15,6 +15,7 @@ export type SeedRow = {
   label: string;
   colorHex: string;
   emotion: string | null;
+  valence: number;
   isDefault: boolean;
   isArchived: boolean;
   isUserModified: boolean;
@@ -67,9 +68,48 @@ export function defaultMoodUpdate(
     label: mood.label,
     colorHex: moodColors[mood.emotion],
     emotion: mood.emotion,
+    valence: mood.valence,
     sortOrder,
     isArchived: false,
   };
+}
+
+/**
+ * Whether a row still needs its built-in valence written.
+ *
+ * Valence arrives with migration 0003, so EVERY pre-existing row reads 0 — and
+ * `isUserModified` rows are otherwise skipped entirely, which would leave a
+ * user's recoloured "Happy" permanently neutral and silently absent from every
+ * trend.
+ *
+ * So valence is backfilled independently of that flag, but only while the row
+ * is still at the default 0, i.e. has never been set. A user who has chosen a
+ * valence keeps it. The one casualty is someone who deliberately set a
+ * built-in to 0, which is also the value the seed would give `normal` anyway.
+ */
+export function needsValenceBackfill(row: Pick<SeedRow, 'isDefault' | 'valence'>): boolean {
+  return row.isDefault && row.valence === 0;
+}
+
+/**
+ * The built-in valence for an EmotionName, or `null` if unrecognised.
+ *
+ * Keyed on the emotion rather than the label, for the mood editor: picking a
+ * face should propose that feeling's valence, and a label lookup would miss
+ * (`lowEnergy` is labelled "Low Energy").
+ */
+export function defaultValenceForEmotion(emotion: string): number | null {
+  const mood = DEFAULT_MOODS.find((m) => m.emotion === emotion);
+  return mood ? mood.valence : null;
+}
+
+/** The built-in valence for a label or alias, or `null` if it is not a default. */
+export function defaultValenceFor(label: string): number | null {
+  const target = norm(label);
+  const mood = DEFAULT_MOODS.find((m) =>
+    [m.label, ...(m.aliases ?? [])].map(norm).includes(target),
+  );
+  return mood ? mood.valence : null;
 }
 
 /**

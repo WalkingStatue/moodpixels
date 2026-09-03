@@ -615,7 +615,7 @@ regardless.
 
 # Phase 3 — Features
 
-## [ ] F1 · Mood valence — the chart that's currently impossible
+## [x] F1 · Mood valence — the chart that's currently impossible
 
 Moods are an unordered set today, so there is no way to say a month went better
 than the last. Adding a `valence` integer (−2..+2) to `moodDefinitions` unlocks a
@@ -623,14 +623,46 @@ mood-over-time line chart, best/worst week, and month-over-month deltas.
 `db/defaultMoods.ts` is already ordered as an emotional arc, so seeding valence
 is mostly mechanical — bump `SEED_VERSION` and backfill in `syncDefaultMoods`.
 
-**Highest-leverage item in this file.** Everything else in Phase 3 is easier once
-it lands.
+**Landed** — `valence` on `mood_definitions` (migration `0003`), every built-in
+scored -2..+2 in `db/defaultMoods.ts`, and `SEED_VERSION` 4. `lib/valence.ts`
+holds the arithmetic; `ValenceTrendChart` draws the month.
 
-## [ ] F2 · Insights are thin and scope-inconsistent
+Decisions worth knowing:
+- A day's score is the MEAN of its moods, not its primary alone. "Happy,
+  Anxious" is a genuinely mixed day, and taking the first would discard the
+  qualification the user deliberately added. A sum would make logging more
+  moods look like a better day.
+- A note-only day scores `null`, not 0, and is skipped. A day someone only
+  wrote about is not a statement about how it went.
+- `delta` is `null` rather than 0 when either month is empty — "no change" and
+  "we cannot say" must not render the same.
+- The trend line splits into runs of CONSECUTIVE days. A library that joins the
+  dots across a three-day gap draws a mood nobody recorded.
+- Valence is backfilled independently of `isUserModified` (D4), but only while
+  still 0. Skipping modified rows would leave a user's recoloured "Happy"
+  neutral forever — counted everywhere, invisible in every trend.
+- The mood editor exposes it, so a custom mood can join the trend, and picking
+  a face proposes that emotion's valence.
+
+## [x] F2 · Insights are thin and scope-inconsistent
 
 `app/(tabs)/stats.tsx` is month-scoped except "Mood frequency", which is
 all-time. Worth adding: mood by weekday, logging-consistency percentage, and
 mood co-occurrence ("Anxious usually shows up with Exhausted").
+
+**Landed** — all three, plus the month-over-month delta from F1. Derivations
+live in `lib/insights.ts`, pure and taking plain rows, so every number on the
+screen is tested without a database (23 cases).
+
+Decisions worth knowing:
+- Consistency counts only ELAPSED days: on the 3rd, 2 of 2 is 100%, not 6%. A
+  future day is not a day you failed to log.
+- A weekday never logged averages `null` and draws as an empty track, not a
+  zero-height bar — "no data" is not "neutral".
+- Co-occurrence counts each unordered pair once per day and ignores pairs seen
+  only once; one coincidence is not a pattern.
+- "Mood frequency" keeps its all-time scope but now SAYS so, which was the
+  actual inconsistency.
 
 ## [ ] F3 · Notes aren't searchable
 

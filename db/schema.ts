@@ -12,6 +12,14 @@ export const moodDefinitions = sqliteTable('mood_definitions', {
    * either an emoji or an emotion depending on who wrote the row.
    */
   emotion: text('emotion'),
+  /**
+   * How pleasant the mood is, -2 to +2 (see db/defaultMoods.ts).
+   *
+   * Moods are otherwise an unordered set, which made "was this month better
+   * than last?" unanswerable. Defaults to 0 so a custom mood — or an existing
+   * row at migration time — is neutral rather than accidentally weighted.
+   */
+  valence: integer('valence').notNull().default(0),
   sortOrder: integer('sort_order').notNull(),
   isDefault: integer('is_default', { mode: 'boolean' }).notNull(),
   isArchived: integer('is_archived', { mode: 'boolean' }).notNull().default(false),
