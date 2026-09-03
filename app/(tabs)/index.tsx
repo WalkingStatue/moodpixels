@@ -434,7 +434,23 @@ export default function HomeScreen() {
 
         {/* Notes for the visible period — previously only readable by opening a day. */}
         <View className="px-screen">
-          <SectionLabel className="mt-8">Notes</SectionLabel>
+          <View className="flex-row items-end justify-between">
+            <SectionLabel className="mt-8">Notes</SectionLabel>
+            {notesData && notesData.length > 0 ? (
+              <PressableScale
+                onPress={() => router.push('/notes')}
+                haptic
+                activeScale={0.96}
+                accessibilityRole="button"
+                accessibilityLabel="Search all notes"
+                className="flex-row items-center pb-1.5"
+              >
+                <AppText variant="caption" color="text-accent">
+                  Search all
+                </AppText>
+              </PressableScale>
+            ) : null}
+          </View>
           {scopeNotes.length === 0 ? (
             <Card className="px-4 py-5">
               <AppText variant="footnote" color="text-textMuted" className="text-center">

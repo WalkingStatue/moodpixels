@@ -15,6 +15,7 @@ const MOOD: BackupMood = {
   colorHex: '#22C55E',
   icon: '',
   emotion: 'happy',
+  valence: 2,
   sortOrder: 1,
   isDefault: true,
   isArchived: false,
@@ -121,6 +122,40 @@ describe('parseBackup — backwards compatibility', () => {
     );
     const { backup } = expectOk(parseBackup(written));
     expect(backup.moods[0]).toEqual(customised);
+  });
+
+  it('reads a v3 mood with no valence as neutral', () => {
+    const { valence, ...withoutValence } = MOOD;
+    const { backup } = expectOk(
+      parseBackup({ ...valid(), version: 3, moods: [withoutValence] }),
+    );
+    expect(backup.moods[0].valence).toBe(0);
+  });
+
+  it('preserves valence through a round trip', () => {
+    // Without it, restoring resets every mood to neutral and empties the
+    // trends.
+    const written = JSON.parse(
+      JSON.stringify(buildBackup({ moods: [MOOD], entries: [ENTRY], entryMoods: [ENTRY_MOOD] })),
+    );
+    expect(expectOk(parseBackup(written)).backup.moods[0].valence).toBe(2);
+  });
+
+  it('rejects a valence outside the scale rather than clamping it', () => {
+    // A backup claiming 40 is not one this app wrote; reinterpreting it hides
+    // that.
+    for (const valence of [40, -40, 1.5, 'two']) {
+      expect(expectError(parseBackup({ ...valid(), moods: [{ ...MOOD, valence }] }))).toMatch(
+        /invalid feeling score/i,
+      );
+    }
+  });
+
+  it('accepts every value on the scale', () => {
+    for (const valence of [-2, -1, 0, 1, 2]) {
+      const { backup } = expectOk(parseBackup({ ...valid(), moods: [{ ...MOOD, valence }] }));
+      expect(backup.moods[0].valence).toBe(valence);
+    }
   });
 
   it('accepts a v1 file with no version field', () => {

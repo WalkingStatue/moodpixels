@@ -12,6 +12,12 @@ export type BackupMood = {
   colorHex: string;
   icon: string;
   emotion: string | null;
+  /**
+   * How pleasant the mood is, -2..+2. Carried through a backup for the same
+   * reason as `isUserModified`: restoring without it would silently reset
+   * every mood to neutral and empty out the trends.
+   */
+  valence: number;
   sortOrder: number;
   isDefault: boolean;
   isArchived: boolean;
@@ -55,8 +61,11 @@ export type Backup = {
  *      file still imports cleanly.
  *  3 — adds `isUserModified` to each mood. Absent in v1/v2 files, where it
  *      reads as false — the same default a fresh row gets.
+ *  4 — adds `valence`. Absent in older files, where it reads as 0 (neutral),
+ *      the same default the column takes. `syncDefaultMoods()` then backfills
+ *      the built-ins on the next launch, so only custom moods stay neutral.
  */
-export const BACKUP_VERSION = 3;
+export const BACKUP_VERSION = 4;
 
 export type ParseResult =
   | { ok: true; backup: Backup; stats: BackupStats }
@@ -172,6 +181,14 @@ export function parseBackup(raw: unknown): ParseResult {
       return { ok: false, error: `Mood “${row.label}” has unreadable flags.` };
     }
 
+    // Absent before v4, where neutral is the right reading. Out-of-range is
+    // rejected rather than clamped: a backup claiming valence 40 is not a
+    // backup this app wrote, and quietly reinterpreting it hides that.
+    if (row.valence !== undefined && (!isInt(row.valence) || row.valence < -2 || row.valence > 2)) {
+      return { ok: false, error: `Mood “${row.label}” has an invalid feeling score.` };
+    }
+    const valence = isInt(row.valence) ? row.valence : 0;
+
     moodIds.add(row.id);
     cleanMoods.push({
       id: row.id,
@@ -179,6 +196,7 @@ export function parseBackup(raw: unknown): ParseResult {
       colorHex: row.colorHex,
       icon: typeof row.icon === 'string' ? row.icon : '',
       emotion: typeof row.emotion === 'string' ? row.emotion : null,
+      valence,
       sortOrder: isInt(row.sortOrder) ? row.sortOrder : cleanMoods.length,
       isDefault,
       isArchived,

@@ -254,6 +254,7 @@ function RootContent() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="notes" options={{ presentation: 'modal' }} />
       </Stack>
     </View>
   );

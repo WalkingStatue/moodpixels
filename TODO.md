@@ -664,10 +664,23 @@ Decisions worth knowing:
 - "Mood frequency" keeps its all-time scope but now SAYS so, which was the
   actual inconsistency.
 
-## [ ] F3 · Notes aren't searchable
+## [x] F3 · Notes aren't searchable
 
 Notes are stored and at most 10 per period are surfaced. There's no way to find
 a specific day you wrote about. A search screen over `dayEntries.note` is small.
+
+**Landed** — `/notes` modal, reached from a "Search all" link beside the grid's
+Notes heading. Rules in `lib/noteSearch.ts` (20 cases).
+
+Decisions worth knowing:
+- A note matches on its text OR on any mood logged that day, so "anxious"
+  finds the days you FELT it, not only the days you wrote the word.
+- Match offsets are into the ORIGINAL string so the caller can slice it for
+  highlighting. If lowercasing changes the string's length — `İ` becomes two
+  code units in JS — matching bails out instead, because a highlight on the
+  wrong characters is worse than none.
+- Matched runs are tinted, not bolded: the note is set in Inter Regular and
+  swapping weight mid-line reflows the paragraph.
 
 ## [ ] F4 · Share output is a bare screenshot
 
