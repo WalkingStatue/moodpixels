@@ -1,5 +1,5 @@
 import "react-native-get-random-values";
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useAppMigrations } from '../db/migrations';
 import { View, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -20,6 +20,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
 import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
+import { isReminderResponse, reconcileReminder } from '../lib/reminder';
+import { todayStr } from '../lib/streaks';
 import { ToastProvider } from '../components/Toast';
 import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
@@ -54,6 +56,7 @@ export default function RootLayout() {
 
 function RootContent() {
   const { success, error } = useAppMigrations();
+  const router = useRouter();
   const { colorScheme } = useColorScheme();
   const colors = useThemeColors();
   const [fontsLoaded] = useFonts({
@@ -98,6 +101,16 @@ function RootContent() {
         console.error('Failed to seed db', e);
       }
 
+      // The stored reminder flag is a statement of intent; the OS holds the
+      // truth, and the two drift (reboot, force-stop, permission revoked in
+      // system settings). Reconciling here is what stops the settings screen
+      // promising a 9pm nudge that will never arrive.
+      try {
+        await reconcileReminder();
+      } catch (e) {
+        console.error('Failed to reconcile the daily reminder', e);
+      }
+
       const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
       if (lockVal === 'true') {
         await authenticate('Authenticate to access MoodPixels');
@@ -134,6 +147,33 @@ function RootContent() {
   }, []);
 
   const ready = success && authChecked && fontsLoaded;
+
+  /*
+   * B5: a reminder tap lands on today's entry sheet, which is the whole point
+   * of the nudge. `useLastNotificationResponse` covers both a cold start (the
+   * app was launched by the tap) and a warm one, so no separate listener and
+   * no getLastNotificationResponseAsync race.
+   *
+   * The date is read HERE rather than stored in the notification's data: the
+   * trigger repeats daily, so a date captured at scheduling time would be
+   * stale from the second firing onwards.
+   *
+   * Gated on `ready` and `isAuthenticated` so a tap cannot navigate past the
+   * lock screen or race the router's first mount.
+   */
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledResponse = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!ready || !isAuthenticated || !lastResponse) return;
+    if (!isReminderResponse(lastResponse)) return;
+
+    const id = lastResponse.notification.request.identifier;
+    if (handledResponse.current === id) return;
+    handledResponse.current = id;
+
+    router.push(`/day/${todayStr()}`);
+  }, [ready, isAuthenticated, lastResponse, router]);
 
   useEffect(() => {
     if (ready || error) SplashScreen.hideAsync();

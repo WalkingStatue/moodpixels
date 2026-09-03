@@ -97,7 +97,7 @@ so rather than promising a prompt on every return.
 both need a real build to confirm; the unit tests cover the decision, not the
 `AppState` sequence Android actually emits.
 
-## [ ] B4 · Daily reminder is never re-verified
+## [x] B4 · Daily reminder is never re-verified
 
 `app/(tabs)/settings/reminder.tsx` schedules once and trusts AsyncStorage
 forever. If the OS drops the schedule (reboot on some OEMs, force-stop, app
@@ -109,8 +109,15 @@ toggle still reads "Scheduled for 9:00 PM" and nothing ever fires.
 flip the stored flag off if permission was revoked.
 **Done when** — revoking permission in OS settings turns the toggle off on next
 launch; clearing scheduled notifications re-schedules silently.
+**Landed** — `lib/reminder.ts` owns storage, formatting and scheduling;
+`reconcileReminder()` runs from `app/_layout.tsx` on launch and is covered by
+`__tests__/reminder.test.ts`. Scheduling is also keyed on a stable
+`REMINDER_ID` instead of calling `cancelAllScheduledNotificationsAsync()`,
+which was only ever correct while the reminder was the app's sole
+notification. The screen now disables its controls while a write is in flight
+and reports failures instead of assuming success.
 
-## [ ] B5 · Reminder notification doesn't deep-link
+## [x] B5 · Reminder notification doesn't deep-link
 
 No `addNotificationResponseReceivedListener` exists. Tapping the nudge opens the
 grid, not the entry sheet — the one thing the nudge is asking for.
@@ -121,6 +128,17 @@ response to `/day/<date>`. Handle the cold-start case
 (`getLastNotificationResponseAsync`) as well as the warm one.
 **Done when** — tapping the reminder lands on today's entry sheet from both a
 cold and a warm start.
+**Landed** — `Notifications.useLastNotificationResponse()` in
+`app/_layout.tsx` covers cold and warm starts in one, so there is no separate
+listener and no race with `getLastNotificationResponseAsync`. Gated on `ready`
+and `isAuthenticated` so a tap cannot navigate past the lock screen, and
+de-duplicated by notification identifier.
+
+The date is read at TAP time, not stored in the notification payload: the
+trigger repeats daily, so a date captured when it was scheduled would be stale
+from the second firing onwards.
+
+**Still device-only verification** — cold-start routing needs a real build.
 
 ---
 
@@ -286,9 +304,20 @@ an OTA update. Land it with a batch of native work, not on its own.
 `react-native-gifted-charts`. `README.md` also advertises per-mood emoji, but
 `moodDefinitions.icon` is now always `''` — faces replaced it.
 
-## [ ] H3 · CI never runs the linter
+## [ ] H3 · CI never runs the linter — and the linter is not installed
 
 `npm run lint` exists; `.github/workflows/ci.yml` runs typecheck and tests only.
+
+Worse than it looked: running `npm run lint` fails with `Cannot find module
+'eslint'`. `expo lint` responds by writing `eslint` + `eslint-config-expo` into
+`package.json` and generating an `eslint.config.js`, then still failing because
+nothing is installed. So this script has never once run. Discovered while
+verifying Phase 1; the stray edits were reverted rather than folded into a
+bugfix commit.
+
+**Fix** — install the two devDependencies deliberately, commit the generated
+flat config, fix whatever the first real run reports, then add the CI step.
+Expect the first run to be noisy.
 
 ## [ ] H4 · Test gaps in pure, breakable code
 
