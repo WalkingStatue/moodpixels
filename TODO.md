@@ -498,6 +498,37 @@ look.
 `getReadableTextColor`, as one deliberate visual change reviewed on a device.
 Not urgent, but it is a real contrast bug on mid-tone moods.
 
+## [x] D8 · OTA updates could never be delivered
+
+Surfaced by a question about how semantic-release versions a batch of commits.
+It bumps once for the whole batch, taking the highest type — but checking that
+exposed a contradiction in the pipeline.
+
+`app.json` had `runtimeVersion: { policy: "appVersion" }`. The SDK 57 docs:
+"The `appVersion` policy will increment the runtime version whenever the app
+version is incremented", and an update is only accepted by a build with a
+MATCHING runtime version. semantic-release bumps `expo.version` on every
+release, so every release changed the runtime version — meaning every OTA
+update was published for a runtime no installed build had.
+
+`scripts/detect-change-type.js` only flags native when the `runtimeVersion`
+KEY changes and deliberately ignores the version-bump artifact, so a JS-only
+release was classified `is_native=false` and routed to
+`.eas/workflows/update-*.yml`, publishing an update nobody could receive. The
+docs' own advice for `appVersion` — "avoid incrementing app version for JS-only
+changes" — is precisely what semantic-release makes impossible.
+
+**Fix** — `policy: "fingerprint"`. The runtime version is a hash of native
+project state via `@expo/fingerprint` (already installed transitively, so no
+new dependency), so it moves only when native code does. JS-only releases keep
+their runtime version and their OTA updates actually land.
+
+**Expect one build after this ships.** Changing the `runtimeVersion` key is
+itself a native change — `detect-change-type.js` classifies it correctly — and
+that build establishes the new fingerprint runtime. Installed `appVersion`
+builds cannot be reached by OTA either way, so they need the new binary
+regardless.
+
 ---
 
 # Phase 3 — Features
@@ -554,11 +585,18 @@ F4, B5, and Q9 need them.
 **Note** — this changes native dependencies, so it forces a new build rather than
 an OTA update. Land it with a batch of native work, not on its own.
 
-## [ ] H2 · Docs claim a chart library that's no longer used
+## [x] H2 · Docs claim a chart library that's no longer used
 
 `CLAUDE.md`, `README.md`, and the comment at `lib/theme.ts:5` all still credit
 `react-native-gifted-charts`. `README.md` also advertises per-mood emoji, but
 `moodDefinitions.icon` is now always `''` — faces replaced it.
+
+**Landed** alongside D8, since the release-pipeline docs had to change anyway.
+Corrected: the chart library, the emoji claim, the data model (now documents
+`emotion`, `isUserModified` and what `loggedOrder` means), the `lib/` inventory,
+`darkMode: 'media'`, the token mechanism, and the `getReadableTextColor`
+recommendation. Added the rules D7 cost us: never add a stylesheet dark block,
+always read the scheme via `useResolvedScheme()`.
 
 ## [ ] H3 · CI never runs the linter — and the linter is not installed
 

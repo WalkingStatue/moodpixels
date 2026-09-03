@@ -39,7 +39,7 @@
       "expo-image"
     ],
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/666cdceb-926b-4f4b-b0c1-85e8a3625132"
