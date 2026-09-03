@@ -481,7 +481,7 @@ merges `Object.assign({}, inherited, own)`.
 reasoning about a runtime I cannot observe. Read the dependency's source
 first.
 
-## [~] D9 · Grouped setting cards rendered empty on device
+## [x] D9 · Grouped setting cards rendered empty on device
 
 The Theme and Calendar cards on Appearance showed nothing: the rows still
 contributed their height, but no label, sublabel or tinted icon tile was
@@ -500,7 +500,36 @@ with `rounded-card` on Android it is a known way to lose children, and it is
 the only thing these cards had that the working ones did not. `GridCell` and
 `SummaryRow` keep theirs — they clip real SVG bands and an accent bar.
 
-**Unverified on device.** Awaiting a run.
+**Confirmed on device.** `overflow-hidden` was the cause. Rows render on
+Appearance, and the same pattern on Settings / App lock / Reminder is fixed
+with it.
+
+### What the probe also revealed: variable-driven styles settle one render late
+
+The `debugClassName` dump, across five renders while toggling the theme:
+
+| render | `variables` | resolved `backgroundColor` |
+|---|---|---|
+| 1 | dark | dark — settled |
+| 2 | light | **dark** — lagging |
+| 3 | light | light — corrected |
+| 4 | dark | **light** — lagging |
+| 5 | dark | dark — corrected |
+
+So on the render where the variables change, the style still carries the
+PREVIOUS scheme's values, and a second render corrects it. That is the whole
+class of bug D1 and D7 chased: correctness depends on every interop consumer
+getting that second render. They do — `VariableContext` re-renders its
+consumers — which is why the theme is now right in both directions.
+
+**The rule this implies:** do not memoize an interop component in a way that
+can skip the corrective render (`React.memo` with a comparator that ignores
+context, or hoisting a styled element out of the render). Anything that skips
+it keeps stale colours, which is exactly how "light cards with dark-mode text"
+happened. Worth remembering before optimising any themed component.
+
+The residual cost is a single frame of the previous colour on toggle — ~16ms,
+not worth chasing.
 
 ### Footgun worth remembering
 
@@ -512,6 +541,27 @@ it invokes `.get()` on anything it meets while serialising. Put it on a
 React internals, calls a getter, and throws "Couldn't find a navigation
 context" from a component that has nothing to do with navigation. Cost one
 round trip.
+
+## [ ] D10 · `accentSoft` reads grey rather than a pale tint
+
+Visible in the device run and confirmed by the probe: with a maroon face, light
+mode resolved `--accent-soft: 230 215 213` (#E6D7D5) — a warm grey, not a pale
+pink. `--badge-bg` is the same value.
+
+**Cause** — `deriveAccent` builds the soft tint as
+`mixColors(background, accent, 0.14)`, and `accent` has already been darkened
+to L=28 for contrast. Mixing 14% of a DARK colour into a light background
+desaturates rather than tints.
+
+**Fix** — derive the tint from the mood's ORIGINAL hex at high lightness
+(roughly `withLightness(base, 92, 30)` for light, low lightness for dark)
+rather than from the darkened accent. `deriveAccent` already receives the base,
+so it is a couple of lines.
+
+Contrast is unaffected — `__tests__/accent.test.ts` asserts badge text against
+this tint and still passes — so this is appearance only. It does need the
+contrast assertions re-run across all 27 moods after the change, and a device
+look, since it is purely a visual judgement.
 
 ## [ ] D6 · `getReadableTextColor` switches at the wrong threshold
 
