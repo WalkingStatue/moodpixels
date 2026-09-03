@@ -15,73 +15,108 @@ import { useThemeColors } from '../../../lib/theme';
 import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
+import { buildBackup, backupFileName, parseBackup } from '../../../lib/backup';
 
 export default function BackupScreen() {
   const router = useRouter();
   const toast = useToast();
+  const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const colors = useThemeColors();
 
   const exportData = async () => {
+    setExporting(true);
     try {
-      const data = {
+      const backup = buildBackup({
         moods: await db.select().from(moodDefinitions),
         entries: await db.select().from(dayEntries),
         entryMoods: await db.select().from(dayEntryMoods),
-      };
+      });
 
-      const file = new File(Paths.document, 'moodpixels_backup.json');
+      // Dated filename so successive exports sit side by side in the user's
+      // file manager instead of silently replacing one another.
+      const file = new File(Paths.document, backupFileName());
       if (file.exists) file.delete();
       file.create();
-      file.write(JSON.stringify(data));
+      file.write(JSON.stringify(backup, null, 2));
 
-      const isAvailable = await Sharing.isAvailableAsync();
-      if (isAvailable) {
-        await Sharing.shareAsync(file.uri);
-      } else {
-        toast.error('Sharing not available');
+      if (!(await Sharing.isAvailableAsync())) {
+        toast.error('Sharing is not available on this device');
+        return;
       }
+      await Sharing.shareAsync(file.uri, {
+        mimeType: 'application/json',
+        dialogTitle: 'Save your MoodPixels backup',
+      });
     } catch (e) {
+      console.error('Export failed', e);
       toast.error('Export failed');
+    } finally {
+      setExporting(false);
     }
   };
 
   const importData = async () => {
     try {
-      const result = await DocumentPicker.getDocumentAsync({ type: 'application/json' });
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        setImporting(true);
-        const fileContent = await new File(result.assets[0].uri).text();
-        const data = JSON.parse(fileContent);
+      const result = await DocumentPicker.getDocumentAsync({
+        type: 'application/json',
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || !result.assets?.length) return;
 
-        if (!data.moods || !data.entries || !data.entryMoods) {
-          toast.error('Invalid backup file');
-          return;
-        }
+      setImporting(true);
+      const text = await new File(result.assets[0].uri).text();
 
-        await db.transaction(async (tx) => {
-          for (const mood of data.moods) {
-            await tx.insert(moodDefinitions).values(mood).onConflictDoUpdate({
-              target: moodDefinitions.id,
-              set: mood,
-            });
-          }
-          for (const entry of data.entries) {
-            await tx.insert(dayEntries).values(entry).onConflictDoUpdate({
-              target: dayEntries.date,
-              set: entry,
-            });
-          }
-          for (const em of data.entryMoods) {
-            await tx.insert(dayEntryMoods).values(em).onConflictDoNothing();
-          }
-        });
-
-        toast.success('Import successful');
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        toast.error('That file is not valid JSON');
+        return;
       }
+
+      // Validated in full BEFORE anything is written. A backup whose logged
+      // moods point at moods it does not contain used to be inserted anyway,
+      // and the grid's leftJoin then dropped those days without a word.
+      const parsed = parseBackup(raw);
+      if (!parsed.ok) {
+        toast.error(parsed.error);
+        return;
+      }
+      const { backup, stats } = parsed;
+
+      await db.transaction(async (tx) => {
+        // Moods first: day_entry_moods.mood_id is a foreign key to them, and
+        // foreign keys are now enforced (see db/db.ts).
+        for (const mood of backup.moods) {
+          await tx
+            .insert(moodDefinitions)
+            .values(mood)
+            .onConflictDoUpdate({ target: moodDefinitions.id, set: mood });
+        }
+        for (const entry of backup.entries) {
+          await tx
+            .insert(dayEntries)
+            .values(entry)
+            .onConflictDoUpdate({ target: dayEntries.date, set: entry });
+        }
+        for (const em of backup.entryMoods) {
+          await tx
+            .insert(dayEntryMoods)
+            .values(em)
+            .onConflictDoUpdate({
+              target: [dayEntryMoods.dayEntryDate, dayEntryMoods.moodId],
+              set: { loggedOrder: em.loggedOrder },
+            });
+        }
+      });
+
+      toast.success(
+        `Imported ${stats.entries} ${stats.entries === 1 ? 'day' : 'days'} and ${stats.moods} moods`,
+      );
     } catch (e) {
-      console.error(e);
-      toast.error('Import failed');
+      console.error('Import failed', e);
+      toast.error('Import failed — nothing was changed');
     } finally {
       setImporting(false);
     }
@@ -104,7 +139,14 @@ export default function BackupScreen() {
 
         <SectionLabel className="mt-8">Export</SectionLabel>
         <Card className="px-4 py-4">
-          <Button title="Export data to JSON" leftIcon="upload" variant="secondary" fullWidth onPress={exportData} />
+          <Button
+            title="Export data to JSON"
+            leftIcon="upload"
+            variant="secondary"
+            fullWidth
+            loading={exporting}
+            onPress={exportData}
+          />
         </Card>
 
         <SectionLabel className="mt-8">Restore</SectionLabel>
@@ -119,7 +161,8 @@ export default function BackupScreen() {
           />
           <AppText variant="caption" color="text-textFaint" className="mt-3">
             Importing merges into what is already here: days and moods with the same id are updated,
-            everything else is added.
+            everything else is added. A file that is damaged or incomplete is rejected whole — a
+            failed import never leaves half your data behind.
           </AppText>
         </Card>
       </View>

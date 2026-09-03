@@ -41,7 +41,7 @@ cells still open the sheet.
 `react-native-worklets/jest/resolver.js` so anything importing `PressableScale`
 (i.e. most component tests) can mount at all.
 
-## [ ] B2 · Backup import can write orphan rows
+## [x] B2 · Backup import can write orphan rows
 
 `app/(tabs)/settings/backup.tsx:76` inserts `dayEntryMoods` with
 `onConflictDoNothing` and never checks that `moodId` resolves to a real mood.
@@ -56,6 +56,19 @@ grid entirely rather than erroring. Silent data loss.
 many rows were skipped instead of swallowing them.
 **Done when** — importing a backup whose `entryMoods` reference an absent mood
 fails loudly with a useful message and commits nothing.
+**Landed** — `PRAGMA foreign_keys = ON` + `journal_mode = WAL` in `db/db.ts`;
+validation extracted to `lib/backup.ts` (pure, no `db` import) and covered by 20
+cases in `__tests__/backup.test.ts`, including an export → import round trip.
+Export now writes a dated filename and a `version` field, and a v1 file with no
+version still imports.
+
+**Follow-ups this opened, neither blocking:**
+- Installs that already ran a broken import may hold orphan rows. Foreign keys
+  are only checked on write, so nothing breaks, but a one-off
+  `PRAGMA foreign_key_check` sweep on launch would surface them. Worth doing
+  before F5 touches backups again.
+- Future Drizzle migrations that rebuild a table now run under enforced foreign
+  keys. Watch the first one that does.
 
 ## [ ] B3 · App lock fires on return from share sheet / file picker
 
