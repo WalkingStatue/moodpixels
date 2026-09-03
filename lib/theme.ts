@@ -4,7 +4,7 @@ import { useThemeState } from './themeStore';
 
 /**
  * Resolved palette for JS consumers that need color VALUES (not classNames):
- * charts (react-native-gifted-charts), the tab bar, StatusBar, SVG gradients.
+ * charts (react-native-svg), the tab bar, StatusBar, SVG gradients.
  *
  * This is also the SOURCE of the CSS variables at runtime: `themeCssVars()`
  * converts it to the `R G B` triplets `global/global.css` declares, and

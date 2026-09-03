@@ -12,7 +12,6 @@ type Props = {
   height?: number;
 };
 
-const PADDING = { top: 10, bottom: 18, left: 4, right: 4 };
 
 /**
  * How a month felt, day by day.

@@ -50,10 +50,19 @@ export function PressableScale({
       disabled={disabled}
       className={containerClassName}
       onPressIn={(e) => {
+        /*
+         * react-hooks/immutability does not model Reanimated shared values,
+         * which exist precisely to be assigned outside the render cycle — that
+         * is how an animation runs on the UI thread without a re-render.
+         * Assigning `.value` is the documented API, not a mutation of React
+         * state.
+         */
+        // eslint-disable-next-line react-hooks/immutability
         scale.value = withSpring(activeScale, { damping: 18, stiffness: 320 });
         onPressIn?.(e);
       }}
       onPressOut={() => {
+        // eslint-disable-next-line react-hooks/immutability
         scale.value = withSpring(1, { damping: 18, stiffness: 320 });
       }}
       onPress={(e) => {

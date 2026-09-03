@@ -72,9 +72,21 @@ export function DayPickerSheet({
   const parsed = parseDate(value);
   const [[year, month], setMonth] = useState<[number, number]>([parsed.getFullYear(), parsed.getMonth() + 1]);
 
+  /*
+   * Resets the sheet's internal navigation to the current value each time it
+   * opens, so reopening the picker does not resume wherever you last browsed.
+   *
+   * react-hooks/set-state-in-effect is right in principle — the idiomatic fix
+   * is to remount the sheet body with a `key` so its useState initialisers
+   * (which already derive from these props) run again, making the effect
+   * unnecessary. That is a structural change to a mounted-but-hidden sheet
+   * whose open/close animation depends on staying mounted, so it needs device
+   * verification. Tracked as TODO.md H6.
+   */
   useEffect(() => {
     if (!visible) return;
     const d = parseDate(value);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setMonth([d.getFullYear(), d.getMonth() + 1]);
   }, [visible, value]);
 
@@ -179,7 +191,19 @@ export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onCl
   const maxMonth = max.getMonth() + 1;
   const [shownYear, setShownYear] = useState(year);
 
+  /*
+   * Resets the sheet's internal navigation to the current value each time it
+   * opens, so reopening the picker does not resume wherever you last browsed.
+   *
+   * react-hooks/set-state-in-effect is right in principle — the idiomatic fix
+   * is to remount the sheet body with a `key` so its useState initialisers
+   * (which already derive from these props) run again, making the effect
+   * unnecessary. That is a structural change to a mounted-but-hidden sheet
+   * whose open/close animation depends on staying mounted, so it needs device
+   * verification. Tracked as TODO.md H6.
+   */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (visible) setShownYear(year);
   }, [visible, year]);
 
@@ -258,9 +282,21 @@ export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: Y
   const colors = useThemeColors();
   const [spanEnd, setSpanEnd] = useState(maxYear);
 
+  /*
+   * Resets the sheet's internal navigation to the current value each time it
+   * opens, so reopening the picker does not resume wherever you last browsed.
+   *
+   * react-hooks/set-state-in-effect is right in principle — the idiomatic fix
+   * is to remount the sheet body with a `key` so its useState initialisers
+   * (which already derive from these props) run again, making the effect
+   * unnecessary. That is a structural change to a mounted-but-hidden sheet
+   * whose open/close animation depends on staying mounted, so it needs device
+   * verification. Tracked as TODO.md H6.
+   */
   useEffect(() => {
     if (!visible) return;
     const aligned = Math.min(maxYear, Math.ceil(year / YEAR_SPAN) * YEAR_SPAN);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSpanEnd(Math.max(year, aligned > maxYear ? maxYear : aligned));
   }, [visible, year, maxYear]);
 

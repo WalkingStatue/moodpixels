@@ -704,18 +704,47 @@ photo access until you press Save. A permanently-refused permission
 **Note** — this adds the `expo-media-library` config plugin, a native change.
 It costs no extra build: D8's `runtimeVersion` change already requires one.
 
-## [ ] F5 · Encrypted / prompted backup
+## [~] F5 · Encrypted / prompted backup
 
 `app/(tabs)/settings/app-lock.tsx` honestly warns that a device backup can still
 contain the data, while export writes plaintext JSON. `expo-crypto` is already a
 dependency. Optional passphrase on export, plus a periodic "back up your data"
 nudge.
 
+**The nudge is landed.** `lib/backupReminder.ts` plus a card on the backup
+screen: it prompts when there is no backup and enough to lose, or when the last
+one is over 30 days old. Rules:
+- Silent below 7 logged days - someone three days in has nothing to lose, and a
+  prompt just reads as noise.
+- Silent if the clock moved backwards; a wrong nag is worse than a late one.
+- The timestamp is written after the share sheet closes. `Sharing.shareAsync`
+  cannot report whether the file was actually saved, so this records "you were
+  given the chance" - the most the API supports, and better than nagging
+  someone who has just exported.
+- The screen now states plainly that the file is unencrypted.
+
+**Encryption is NOT landed, deliberately.** `expo-crypto` in SDK 57 does have
+real AES-GCM (`aesEncryptAsync`, `AESEncryptionKey`, `AESSealedData`), so no
+new dependency is needed for the cipher. What it lacks is a **key derivation
+function**, and passphrase to key is the security-critical half. Options:
+
+1. Add a vetted PBKDF2 / scrypt / argon2 implementation. Pure JS so
+   OTA-friendly, but a dependency choice with security implications (iteration
+   counts, maintenance) that deserves a deliberate decision.
+2. Generate a random AES-256 key and hold it in `expo-secure-store`. No
+   passphrase, no KDF - but then a backup only restores on the device holding
+   the key, which destroys the "move it to another device" purpose the export
+   exists for.
+
+Option 2 is wrong for this feature; option 1 needs a decision. What must NOT
+happen is iterating SHA-256 by hand and calling it key derivation, which is the
+only thing achievable with what is currently installed.
+
 ---
 
 # Phase 4 — Hygiene
 
-## [ ] H1 · Remove dead dependencies
+## [x] H1 · Remove dead dependencies
 
 Unreferenced anywhere in `app/`, `components/`, `lib/`, `db/`, `scripts/`:
 `@expo/ui`, `@gorhom/bottom-sheet`, `expo-glass-effect`, `expo-symbols`,
@@ -726,8 +755,17 @@ Unreferenced anywhere in `app/`, `components/`, `lib/`, `db/`, `scripts/`:
 Keep `expo-crypto`, `expo-media-library`, `expo-linking`, `expo-updates` — F5,
 F4, B5, and Q9 need them.
 
-**Note** — this changes native dependencies, so it forces a new build rather than
-an OTA update. Land it with a batch of native work, not on its own.
+**Landed** — removed `@expo/ui`, `@gorhom/bottom-sheet`, `expo-glass-effect`,
+`expo-symbols`, `expo-web-browser`, `expo-device`, `react-native-gifted-charts`
+and `expo-linear-gradient`. The last two went together: the chart library was
+replaced by the hand-rolled `MoodFrequencyChart`, and the gradient package was
+only its peer.
+
+`expo-crypto`, `expo-media-library`, `expo-linking` and `expo-updates` were
+kept and are now all actually called (F5, F4, B5, Q9 respectively).
+
+Native change, so it needs a build - batched with D8 and F4, which already
+required one.
 
 ## [x] H2 · Docs claim a chart library that's no longer used
 
@@ -742,7 +780,7 @@ Corrected: the chart library, the emoji claim, the data model (now documents
 recommendation. Added the rules D7 cost us: never add a stylesheet dark block,
 always read the scheme via `useResolvedScheme()`.
 
-## [ ] H3 · CI never runs the linter — and the linter is not installed
+## [x] H3 · CI never runs the linter — and the linter is not installed
 
 `npm run lint` exists; `.github/workflows/ci.yml` runs typecheck and tests only.
 
@@ -753,17 +791,65 @@ nothing is installed. So this script has never once run. Discovered while
 verifying Phase 1; the stray edits were reverted rather than folded into a
 bugfix commit.
 
-**Fix** — install the two devDependencies deliberately, commit the generated
-flat config, fix whatever the first real run reports, then add the CI step.
-Expect the first run to be noisy.
+**Landed.** Installed `eslint` + `eslint-config-expo`, committed the generated
+flat config, added the CI step. The first real run reported 12 problems, all
+now resolved or justified:
 
-## [ ] H4 · Test gaps in pure, breakable code
+- 7 warnings fixed: duplicate imports, two unused values, and a `useMemo`
+  dependency that was a fresh `[]` on every render.
+- 2 errors in `PressableScale` suppressed as genuine false positives.
+  `react-hooks/immutability` does not model Reanimated shared values, which
+  exist to be assigned outside the render cycle - that is the documented API,
+  not a mutation of React state.
+- 3 errors in `PeriodPickers` suppressed with justification, tracked as H6.
+
+## [ ] H6 · `PeriodPickers` resets sheet state from an effect
+
+Three `react-hooks/set-state-in-effect` errors, suppressed in H3 rather than
+refactored. All three are the same shape: reset the sheet's internal navigation
+when it opens, so reopening does not resume wherever you last browsed.
+
+The rule is right in principle. The idiomatic fix is to remount the sheet body
+with a `key`, so its `useState` initialisers - which already derive from the
+same props - run again and the effects become unnecessary. But these sheets
+stay mounted while hidden in order to animate, so that is a structural change
+wanting device verification.
+
+It is a performance concern (cascading renders on open), not a correctness one,
+which is why it was not worth a blind refactor of working UI.
+
+## [x] H4 · Test gaps in pure, breakable code
 
 `lib/grid.ts` (`addDays`, `startOfWeek`, `monthStartOffset` across DST and
 month/year boundaries) and `lib/color.ts` (`getReadableTextColor` contrast) are
 pure and untested. A backup export → import round-trip test would have caught B2.
 
-## [ ] H5 · No error boundary
+**Landed** — all three, spread across the phases that needed them:
+- `lib/grid.ts` in `__tests__/grid.test.ts` (Q5), including DST, month and year
+  boundaries, and a property test that the month offset always puts the 1st in
+  the column `startOfWeek` would.
+- `lib/backup.ts` in `__tests__/backup.test.ts` (B2), including the export →
+  import round trip and every format version.
+- `lib/color.ts` in `__tests__/color.test.ts`, including that a garbage hex
+  falls back to black rather than producing NaN channels that would propagate
+  silently into every derived colour. One test documents the mid-tone flaw in
+  `getReadableTextColor` rather than asserting it is right — see D6.
+
+Test count over the whole effort: 29 → 337.
+
+## [x] H5 · No error boundary
 
 `app/_layout.tsx` handles migration failure only. Any render throw white-screens
 the app with no recovery path.
+
+**Landed** — `components/ErrorBoundary.tsx`, mounted OUTSIDE every provider: a
+boundary inside them cannot catch an error thrown by one, which is exactly the
+case that white-screens the app.
+
+It uses the raw `palette` and plain styles rather than `useThemeColors()` and
+Tailwind classes, on purpose: it has to render when the tree below it is
+broken, and the theme comes from a provider inside that tree, so reaching for
+it risks the fallback throwing too - which shows the user nothing at all.
+
+The copy says the data is safe, because when a journal's screen goes blank the
+natural assumption is that it is gone.

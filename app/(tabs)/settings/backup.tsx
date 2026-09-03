@@ -1,6 +1,5 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
@@ -17,13 +16,33 @@ import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
 import { buildBackup, backupFileName, parseBackup } from '../../../lib/backup';
 import { runExternalFlow } from '../../../lib/appLock';
+import {
+  BACKUP_STALE_DAYS,
+  backupNudge,
+  daysSinceBackup,
+  loadLastBackupAt,
+  recordBackup,
+} from '../../../lib/backupReminder';
+import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
+import { useEffect, useState } from 'react';
 
 export default function BackupScreen() {
   const router = useRouter();
   const toast = useToast();
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [lastBackupAt, setLastBackupAt] = useState<number | null>(null);
   const colors = useThemeColors();
+
+  const { data: loggedDays } = useLiveQuery(db.select({ date: dayEntries.date }).from(dayEntries));
+
+  useEffect(() => {
+    loadLastBackupAt().then(setLastBackupAt);
+  }, []);
+
+  const entryCount = loggedDays?.length ?? 0;
+  const nudge = backupNudge({ lastBackupAt, entryCount });
+  const sinceDays = daysSinceBackup(lastBackupAt);
 
   const exportData = async () => {
     setExporting(true);
@@ -54,6 +73,14 @@ export default function BackupScreen() {
           dialogTitle: 'Save your MoodPixels backup',
         }),
       );
+
+      // Recorded after the share sheet closes. Sharing.shareAsync does not tell
+      // us whether the user actually saved the file, so this marks "you were
+      // given the chance", which is the most the API supports — better than
+      // nagging someone who just exported.
+      const now = Date.now();
+      await recordBackup(now);
+      setLastBackupAt(now);
     } catch (e) {
       console.error('Export failed', e);
       toast.error('Export failed');
@@ -145,6 +172,26 @@ export default function BackupScreen() {
           </AppText>
         </Card>
 
+        {nudge !== 'none' ? (
+          <Card className="flex-row items-start px-4 py-3.5 mt-4">
+            <IconSymbol name="alert-circle" size={19} color={colors.accent} />
+            <View className="flex-1 ml-3">
+              <AppText variant="callout">
+                {nudge === 'never' ? 'You have no backup yet' : 'Your backup is out of date'}
+              </AppText>
+              <AppText variant="caption" color="text-textMuted" className="mt-0.5">
+                {nudge === 'never'
+                  ? `${entryCount} days logged, and nothing saved anywhere else. A lost phone loses all of it.`
+                  : `Last exported ${sinceDays} days ago. Anything since then exists only on this device.`}
+              </AppText>
+            </View>
+          </Card>
+        ) : sinceDays !== null ? (
+          <AppText variant="caption" color="text-textFaint" className="mt-4 text-center">
+            Last exported {sinceDays === 0 ? 'today' : `${sinceDays} days ago`}
+          </AppText>
+        ) : null}
+
         <SectionLabel className="mt-8">Export</SectionLabel>
         <Card className="px-4 py-4">
           <Button
@@ -171,6 +218,11 @@ export default function BackupScreen() {
             Importing merges into what is already here: days and moods with the same id are updated,
             everything else is added. A file that is damaged or incomplete is rejected whole — a
             failed import never leaves half your data behind.
+          </AppText>
+          <AppText variant="caption" color="text-textFaint" className="mt-2">
+            The file is plain JSON and is not encrypted — treat it like a diary and keep it
+            somewhere you would keep one. You will be reminded to export again after{' '}
+            {BACKUP_STALE_DAYS} days.
           </AppText>
         </Card>
       </View>

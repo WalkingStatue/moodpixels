@@ -199,7 +199,9 @@ export default function DayDetailScreen() {
     ]);
   };
 
-  const activeMoods = moods ?? [];
+  // Memoised because `recentMoods` depends on it: a fresh `[]` on every
+  // render would invalidate that memo every time.
+  const activeMoods = useMemo(() => moods ?? [], [moods]);
 
   /** The pinned shortcut row, in most-used order. */
   const recentMoods = useMemo(() => {

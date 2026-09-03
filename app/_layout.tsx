@@ -23,6 +23,7 @@ import { isReminderResponse, reconcileReminder } from '../lib/reminder';
 import { todayStr } from '../lib/streaks';
 import { ToastProvider } from '../components/Toast';
 import { AppearanceProvider, ThemeVarsRoot, useAppearance } from '../components/AppearanceProvider';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
 import { Button } from '../components/Button';
@@ -45,6 +46,11 @@ Notifications.setNotificationHandler({
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      {/*
+        Outside every provider: a boundary inside them cannot catch an error
+        thrown by one, which is exactly the case that white-screens the app.
+      */}
+      <ErrorBoundary>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         {/*
           AppearanceProvider sits above everything that reads theme colours —
@@ -64,6 +70,7 @@ export default function RootLayout() {
           </ThemeVarsRoot>
         </AppearanceProvider>
       </SafeAreaProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }
