@@ -481,6 +481,38 @@ merges `Object.assign({}, inherited, own)`.
 reasoning about a runtime I cannot observe. Read the dependency's source
 first.
 
+## [~] D9 · Grouped setting cards rendered empty on device
+
+The Theme and Calendar cards on Appearance showed nothing: the rows still
+contributed their height, but no label, sublabel or tinted icon tile was
+visible. Same `Card` + `ListRow` pattern is on Settings, App lock and Reminder.
+
+Rendering the identical composition under jest yields all six strings, and the
+interop *wraps* rather than replaces a `vars()` element
+(`children: createElement(component, props)` in render-component.js), so
+neither the tree nor `ThemeVarsRoot` is at fault. It is Android style
+resolution.
+
+**First fix attempted** — removed `overflow-hidden` from the four grouped
+cards. It was vestigial: `ListRow` paints no background and the `last` row
+drops its divider, so nothing ever reaches the corner radius to clip. Paired
+with `rounded-card` on Android it is a known way to lose children, and it is
+the only thing these cards had that the working ones did not. `GridCell` and
+`SummaryRow` keep theirs — they clip real SVG bands and an accent bar.
+
+**Unverified on device.** Awaiting a run.
+
+### Footgun worth remembering
+
+`react-native-css-interop`'s `debugClassName` testID hook is only safe on a
+CHILDLESS element with no React elements in its props. Its debug replacer does
+`if ("get" in value && typeof value.get === "function") return value.get()` —
+it invokes `.get()` on anything it meets while serialising. Put it on a
+`ListRow` (which takes `trailing={<IconSymbol/>}`) and serialisation walks into
+React internals, calls a getter, and throws "Couldn't find a navigation
+context" from a component that has nothing to do with navigation. Cost one
+round trip.
+
 ## [ ] D6 · `getReadableTextColor` switches at the wrong threshold
 
 Found while measuring D5. It picks black or white by testing relative
