@@ -71,7 +71,7 @@ export default function AppLockScreen() {
         </Card>
 
         <SectionLabel className="mt-8">Security</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="lock"
             label="Require authentication"

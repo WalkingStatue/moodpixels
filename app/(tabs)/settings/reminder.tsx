@@ -177,7 +177,7 @@ export default function ReminderScreen() {
         </Card>
 
         <SectionLabel className="mt-8">Daily reminder</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="bell"
             label="Remind me every day"

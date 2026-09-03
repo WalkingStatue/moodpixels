@@ -66,7 +66,7 @@ export default function AppearanceScreen() {
         </Card>
 
         <SectionLabel className="mt-8">Theme</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           {THEME_PREFERENCES.map((option, index) => (
             <ListRow
               key={option}
@@ -91,7 +91,7 @@ export default function AppearanceScreen() {
         </AppText>
 
         <SectionLabel className="mt-8">Calendar</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           {WEEK_STARTS.map((option, index) => (
             <ListRow
               key={option}

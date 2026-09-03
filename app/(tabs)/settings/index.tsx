@@ -99,7 +99,7 @@ export default function SettingsScreen() {
         </PressableScale>
 
         <SectionLabel className="mt-8">Preferences</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="smile"
             label="Manage moods"
@@ -128,7 +128,7 @@ export default function SettingsScreen() {
         </Card>
 
         <SectionLabel className="mt-8">Privacy &amp; data</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="database"
             label="Backup &amp; restore"
@@ -145,7 +145,7 @@ export default function SettingsScreen() {
         </Card>
 
         <SectionLabel className="mt-8">About</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="info"
             label="MoodPixels"
