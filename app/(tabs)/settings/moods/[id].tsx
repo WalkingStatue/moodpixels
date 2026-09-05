@@ -18,6 +18,15 @@ import { useToast } from '../../../../components/Toast';
 import { useThemeColors } from '../../../../lib/theme';
 import { MoodFace, emotionMap, moodColors, labelToEmotion } from '../../../../components/MoodFace';
 import type { EmotionName } from '../../../../components/MoodFace';
+import { Segmented } from '../../../../components/Segmented';
+import { VALENCE_MAX, VALENCE_MIN, valenceLabel } from '../../../../lib/valence';
+import { defaultValenceForEmotion } from '../../../../db/seedRules';
+
+/** The valence scale as a segmented control, pleasant on the right. */
+const VALENCE_OPTIONS = Array.from({ length: VALENCE_MAX - VALENCE_MIN + 1 }, (_, i) => {
+  const value = VALENCE_MIN + i;
+  return { value: String(value), label: valenceLabel(value) };
+});
 
 const EMOTIONS = Object.keys(emotionMap) as EmotionName[];
 
@@ -32,6 +41,7 @@ export default function MoodEditorScreen() {
   const [label, setLabel] = useState('');
   const [emotion, setEmotion] = useState<EmotionName>('good');
   const [color, setColor] = useState(moodColors.good);
+  const [valence, setValence] = useState(0);
 
   useEffect(() => {
     if (isNew) return;
@@ -41,16 +51,23 @@ export default function MoodEditorScreen() {
         setLabel(mood.label);
         setColor(mood.colorHex);
         setEmotion((mood.emotion as EmotionName | null) ?? labelToEmotion(mood.label) ?? 'good');
+        setValence(mood.valence);
       }
       setLoaded(true);
     }
     load();
   }, [id, isNew]);
 
-  /** Picking a face also proposes its palette color — until the user overrides it. */
+  /**
+   * Picking a face proposes its palette color AND its valence — until the user
+   * overrides either. A new mood otherwise defaults to neutral and would sit
+   * invisibly outside every trend.
+   */
   const pickEmotion = (next: EmotionName) => {
-    setEmotion(next);
+    const suggested = defaultValenceForEmotion(next);
     if (color === moodColors[emotion]) setColor(moodColors[next]);
+    if (isNew && suggested !== null) setValence(suggested);
+    setEmotion(next);
   };
 
   const save = async () => {
@@ -66,15 +83,20 @@ export default function MoodEditorScreen() {
           label: label.trim(),
           colorHex: color,
           emotion,
+          valence,
           icon: '',
           sortOrder: count,
           isDefault: false,
           isArchived: false,
         });
       } else {
+        // isUserModified marks this row as the user's from now on, so
+        // syncDefaultMoods() stops overwriting it when we ship a palette
+        // change. Harmless on a user-created mood, which the seed never
+        // touches anyway.
         await db
           .update(moodDefinitions)
-          .set({ label: label.trim(), colorHex: color, emotion })
+          .set({ label: label.trim(), colorHex: color, emotion, valence, isUserModified: true })
           .where(eq(moodDefinitions.id, id));
       }
       toast.success('Mood saved');
@@ -109,6 +131,17 @@ export default function MoodEditorScreen() {
             className="bg-surface border border-border rounded-xl px-4 h-12 text-body text-text"
             style={{ fontFamily: 'Inter_400Regular' }}
           />
+
+          <SectionLabel className="mt-8">How it feels</SectionLabel>
+          <Segmented
+            options={VALENCE_OPTIONS}
+            value={String(valence)}
+            onChange={(next) => setValence(Number(next))}
+          />
+          <AppText variant="caption" color="text-textFaint" className="mt-2">
+            How PLEASANT this mood is, not how energetic. Used to compare one month with
+            another — a mood left neutral counts towards nothing.
+          </AppText>
 
           <SectionLabel className="mt-8">Face</SectionLabel>
         </View>

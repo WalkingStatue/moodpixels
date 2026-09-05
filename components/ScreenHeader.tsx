@@ -4,13 +4,32 @@ import { PressableScale } from './PressableScale';
 import { IconSymbol, IconName } from './IconSymbol';
 import { useThemeColors } from '../lib/theme';
 
-type Action = { icon?: IconName; label?: string; onPress: () => void };
+type Action = {
+  icon?: IconName;
+  /** Visible text, rendered beside the icon when both are given. */
+  label?: string;
+  /**
+   * Spoken name. Required in practice for an icon-only action, which would
+   * otherwise announce nothing; falls back to `label`, then the icon name.
+   */
+  a11yLabel?: string;
+  onPress: () => void;
+};
 
 type Props = {
   title: string;
   subtitle?: string;
   onBack?: () => void;
   action?: Action;
+  /**
+   * A second action, rendered to the LEFT of `action`.
+   *
+   * Icon-only and always labelled for a screen reader — two adjacent glyphs
+   * are indistinguishable to one otherwise. Only honoured on the large header;
+   * the compact one reserves a single back-button width to keep its title
+   * optically centred, and a second button there would knock it off.
+   */
+  secondaryAction?: Action;
   /**
    * Sub-screen style: smaller title, centred between the back button and the
    * action — matching the mockups' pushed screens. Tab roots use the default
@@ -20,7 +39,14 @@ type Props = {
 };
 
 /** Screen header: large title for tab roots, centred compact title for sub-screens. */
-export function ScreenHeader({ title, subtitle, onBack, action, compact }: Props) {
+export function ScreenHeader({
+  title,
+  subtitle,
+  onBack,
+  action,
+  secondaryAction,
+  compact,
+}: Props) {
   const colors = useThemeColors();
 
   const backButton = onBack ? (
@@ -29,20 +55,25 @@ export function ScreenHeader({ title, subtitle, onBack, action, compact }: Props
     </PressableScale>
   ) : null;
 
-  const actionButton = action ? (
+  const renderAction = (item: Action, isLast: boolean) => (
     <PressableScale
-      onPress={action.onPress}
+      onPress={item.onPress}
       haptic
-      className="flex-row items-center px-3 h-10 -mr-2 rounded-full"
+      accessibilityRole="button"
+      // Falls back to the icon name so an icon-only button is never silent.
+      accessibilityLabel={item.a11yLabel ?? item.label ?? item.icon}
+      className={`flex-row items-center px-3 h-10 rounded-full ${isLast ? '-mr-2' : ''}`}
     >
-      {action.icon ? <IconSymbol name={action.icon} size={20} color={colors.accent} /> : null}
-      {action.label ? (
-        <AppText variant="callout" color="text-accent" className={action.icon ? 'ml-1.5' : ''}>
-          {action.label}
+      {item.icon ? <IconSymbol name={item.icon} size={20} color={colors.accent} /> : null}
+      {item.label ? (
+        <AppText variant="callout" color="text-accent" className={item.icon ? 'ml-1.5' : ''}>
+          {item.label}
         </AppText>
       ) : null}
     </PressableScale>
-  ) : null;
+  );
+
+  const actionButton = action ? renderAction(action, true) : null;
 
   if (compact) {
     return (
@@ -76,6 +107,7 @@ export function ScreenHeader({ title, subtitle, onBack, action, compact }: Props
           </AppText>
         ) : null}
       </View>
+      {secondaryAction ? renderAction(secondaryAction, false) : null}
       {actionButton}
     </View>
   );

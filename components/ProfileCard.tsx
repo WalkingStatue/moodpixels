@@ -23,7 +23,8 @@ type Props = {
  * no image picker, so there is nothing to load a portrait from — and it keeps
  * the app's own visual language on the screen.
  *
- * The name and dates are placeholders for now, by request.
+ * The name is the user's own, stored on device (see lib/profile.ts); the
+ * "tracking since" subtitle is derived from their first entry.
  */
 export function ProfileCard({
   name,

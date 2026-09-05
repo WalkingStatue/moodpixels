@@ -66,7 +66,12 @@ export default function MoodsListScreen() {
   };
 
   const setArchived = async (id: string, isArchived: boolean) => {
-    await db.update(moodDefinitions).set({ isArchived }).where(eq(moodDefinitions.id, id));
+    // Recorded as a user modification: archiving a built-in is a decision, and
+    // syncDefaultMoods() used to un-archive it on the next palette change.
+    await db
+      .update(moodDefinitions)
+      .set({ isArchived, isUserModified: true })
+      .where(eq(moodDefinitions.id, id));
     // Archiving is reversible (the mood moves to "Archived" below and every
     // logged day keeps its color), so this needs no blocking confirm.
     toast.success(isArchived ? 'Mood archived' : 'Mood restored');
@@ -98,6 +103,8 @@ export default function MoodsListScreen() {
             onPress={() => setArchived(mood.id, false)}
             haptic
             activeScale={0.9}
+            accessibilityRole="button"
+            accessibilityLabel={`Restore ${mood.label}`}
             className="w-10 h-10 items-center justify-center"
           >
             <IconSymbol name="rotate-ccw" size={19} color={colors.accent} />
@@ -108,6 +115,8 @@ export default function MoodsListScreen() {
               onPress={() => router.push(`/settings/moods/${mood.id}`)}
               haptic
               activeScale={0.9}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${mood.label}`}
               className="w-10 h-10 items-center justify-center"
             >
               <IconSymbol name="edit-2" size={18} color={colors.textMuted} />
@@ -116,6 +125,8 @@ export default function MoodsListScreen() {
               onPress={() => setArchived(mood.id, true)}
               haptic
               activeScale={0.9}
+              accessibilityRole="button"
+              accessibilityLabel={`Archive ${mood.label}`}
               className="w-10 h-10 -mr-2 items-center justify-center"
             >
               <IconSymbol name="archive" size={18} color={colors.textMuted} />
@@ -132,7 +143,7 @@ export default function MoodsListScreen() {
         title="Manage moods"
         compact
         onBack={() => router.back()}
-        action={{ icon: 'plus', onPress: addMood }}
+        action={{ icon: 'plus', onPress: addMood, a11yLabel: 'Add a mood' }}
       />
 
       <View className="px-screen">

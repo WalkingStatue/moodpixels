@@ -11,7 +11,9 @@ logging streaks, and a per-month summary.
 - **Expo SDK 57**, React Native 0.86, React 19, expo-router (file-based routing, typed routes).
 - **NativeWind v4** (Tailwind classes) for styling; **Reanimated 4** + gesture-handler for animation.
 - **Drizzle ORM** over **expo-sqlite**, with `useLiveQuery` for reactive reads.
-- Charts: `react-native-gifted-charts` (needs `react-native-svg` + `expo-linear-gradient` peers).
+- Charts: hand-rolled (`components/MoodFrequencyChart.tsx`) over `react-native-svg`.
+  `react-native-gifted-charts` was replaced — its `horizontal` BarChart never reports
+  its true height — and is now an unused dependency (see TODO.md H1).
 
 ## Architecture
 - `app/` — routes. Tabs: `(tabs)/index.tsx` (grid), `(tabs)/stats.tsx`, `(tabs)/settings/*`.
@@ -20,23 +22,40 @@ logging streaks, and a per-month summary.
   so `useLiveQuery` updates live), `migrations/`. Migrations run in `app/_layout.tsx`, which
   also seeds default moods and handles biometric app-lock.
 - `components/` — the shared UI library (see Design system).
-- `lib/` — `theme.ts` (JS color palette + `useThemeColors()`), `color.ts`
-  (`getReadableTextColor` for contrast), `streaks.ts` (pure streak logic, unit-tested).
+- `lib/` — pure logic, unit-tested and free of `db`/React imports where possible:
+  `theme.ts` (palette, `useThemeColors()`, `deriveAccent`), `themeStore.ts` (the
+  authoritative colour scheme + accent), `color.ts` (contrast + HSL helpers),
+  `streaks.ts`, `grid.ts` (calendar geometry), `backup.ts` (import validation),
+  `appLock.ts`, `reminder.ts`, `daySelection.ts`.
 
-Data model: `moodDefinitions { id, label, colorHex, icon (emoji), sortOrder, isDefault,
-isArchived }`, `dayEntries { date PK, note, timestamps }`, `dayEntryMoods { dayEntryDate,
-moodId, loggedOrder }`.
+Data model:
+- `moodDefinitions { id, label, colorHex, icon (legacy, always ''), emotion (MoodFace
+  name), sortOrder, isDefault, isArchived, isUserModified }` — `isUserModified` marks a
+  BUILT-IN the user has edited or archived, so `syncDefaultMoods()` stops overwriting it.
+- `dayEntries { date PK, note, timestamps }`
+- `dayEntryMoods { dayEntryDate, moodId, loggedOrder }` — `loggedOrder` is the user's
+  priority: 0 is the day's primary mood and drives the grid cell's diagonal split.
 
 ## Design system (Modern minimal, light + dark)
-- **Tokens** are semantic CSS variables in `global/global.css` (`:root` = light,
-  `@media (prefers-color-scheme: dark)` = dark), referenced in `tailwind.config.js` as
-  `bg-surface`, `text-textMuted`, `border-border`, `text-accent`, etc. Dark mode follows the
-  **system** (NativeWind `darkMode: 'media'`) — no manual toggle.
+- **Tokens** are semantic CSS variables referenced in `tailwind.config.js` as
+  `bg-surface`, `text-textMuted`, `border-border`, `text-accent`, etc.
+- **The tokens are injected at runtime**, not resolved from the stylesheet.
+  `ThemeVarsRoot` (components/AppearanceProvider.tsx) applies them via NativeWind's
+  `vars()` from `themeCssVars(scheme, accentBase)`; `global.css` carries only the LIGHT
+  values, as a first-paint default. Do not add a `.dark:root` block or a
+  `prefers-color-scheme` query — a second mechanism resolves on NativeWind's colour
+  scheme rather than ours and the two disagree mid-transition (TODO.md D7).
+- **Scheme**: Settings offers Follow system / Light / Dark (`darkMode: 'class'`). Always
+  read it with `useResolvedScheme()`, never NativeWind's `useColorScheme()` — see
+  `lib/themeStore.ts` for why the latter cannot be trusted.
+- **Accent** is derived from the user's profile face, hue only, with lightness clamped
+  per scheme for contrast (`deriveAccent` in lib/theme.ts).
 - Use **semantic classes only** — never hardcode hex or use raw `gray-*`/`blue-*`.
 - For code that needs color *values* (charts, tab bar, StatusBar), use `useThemeColors()`
-  from `lib/theme.ts` (kept in sync with `global.css`).
+  from `lib/theme.ts`. It is the source for both JS and CSS; `__tests__/theme.test.ts`
+  asserts `global.css` agrees with it.
 - **Mood `colorHex` is data, not theme** — never token-swap it. Overlay text on a mood color
-  via `getReadableTextColor()`.
+  via `preferredTextOn()` (not `getReadableTextColor`, whose threshold is wrong — TODO.md D6).
 - Build screens from `components/`: `ScreenContainer` (safe-area, no `mt-8` hacks),
   `ScreenHeader`, `Card`, `ListRow`, `Button` (never raw RN `<Button>`), `IconSymbol`
   (Feather set), `MoodPill`/`Chip`, `FAB`, `StatTile`, `EmptyState`, `LoadingState`, `Toggle`.
@@ -61,11 +80,16 @@ moodId, loggedOrder }`.
   - **JS-only** → `eas workflow:run .eas/workflows/update-*.yml` (OTA update)
 
 ### What triggers a new build vs an OTA update
-- `runtimeVersion.policy: "appVersion"` ties runtime version to `expo.version`.
+- `runtimeVersion.policy: "fingerprint"` — the runtime version is a hash of the native
+  project state (via `@expo/fingerprint`), so it changes only when native code does.
+  It was `appVersion`, which tied the runtime to `expo.version`; since semantic-release
+  bumps that on EVERY release, every OTA update was published under a runtime version no
+  installed build had, and could never be delivered.
 - **New build required**: any change to `app.json` plugins/ios/android fields, new native
-  dependency, changes under `ios/` or `android/`, any semver major/minor bump that changes
-  the runtime version.
-- **OTA update**: pure JS/TS/asset changes that don't affect native code or runtime version.
+  dependency, changes under `ios/` or `android/` — i.e. anything that moves the
+  fingerprint. Version bumps alone no longer force a build.
+- **OTA update**: pure JS/TS/asset changes, which now keep the same runtime version and
+  therefore actually reach installed builds.
 
 ### Secrets
 - `EXPO_TOKEN`: EAS robot token — lets GitHub Actions run `eas workflow:run`.

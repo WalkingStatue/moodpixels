@@ -1,5 +1,5 @@
 import { Modal, Pressable, View } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -8,7 +8,9 @@ import { PressableScale } from './PressableScale';
 import { useThemeColors } from '../lib/theme';
 import {
   MONTH_NAMES,
-  WEEKDAY_INITIALS,
+  weekdayInitials,
+  DEFAULT_WEEK_START,
+  type WeekStart,
   dateKey,
   daysInMonth,
   monthStartOffset,
@@ -47,36 +49,39 @@ function Sheet({
   );
 }
 
+// ─── Day Picker ──────────────────────────────────────────────────────────────
+
 type DayPickerProps = {
   visible: boolean;
   value: string;
   maxDate: string;
   onSelect: (date: string) => void;
   onClose: () => void;
+  /** First day of the week; matches the grid so the two calendars agree. */
+  weekStart?: WeekStart;
 };
 
-/** Calendar sheet for jumping to any past (or current) day. */
-export function DayPickerSheet({ visible, value, maxDate, onSelect, onClose }: DayPickerProps) {
+function DayPickerContent({
+  value,
+  maxDate,
+  onSelect,
+  onClose,
+  weekStart = DEFAULT_WEEK_START,
+}: Omit<DayPickerProps, 'visible'>) {
   const colors = useThemeColors();
   const parsed = parseDate(value);
   const [[year, month], setMonth] = useState<[number, number]>([parsed.getFullYear(), parsed.getMonth() + 1]);
-
-  useEffect(() => {
-    if (!visible) return;
-    const d = parseDate(value);
-    setMonth([d.getFullYear(), d.getMonth() + 1]);
-  }, [visible, value]);
 
   const max = parseDate(maxDate);
   const maxYear = max.getFullYear();
   const maxMonth = max.getMonth() + 1;
   const isCurrentMonth = year === maxYear && month === maxMonth;
-  const offset = monthStartOffset(year, month);
+  const offset = monthStartOffset(year, month, weekStart);
   const total = daysInMonth(year, month);
   const colWidth = `${100 / 7}%` as const;
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <>
       <PeriodSelector
         title={MONTH_NAMES[month - 1]}
         badge={`${year}`}
@@ -87,7 +92,7 @@ export function DayPickerSheet({ visible, value, maxDate, onSelect, onClose }: D
       />
 
       <View className="flex-row mb-2">
-        {WEEKDAY_INITIALS.map((initial, i) => (
+        {weekdayInitials(weekStart).map((initial, i) => (
           <View key={`${initial}-${i}`} style={{ width: colWidth }} className="items-center">
             <AppText variant="caption" color="text-textFaint">
               {initial}
@@ -147,9 +152,47 @@ export function DayPickerSheet({ visible, value, maxDate, onSelect, onClose }: D
           }}
         />
       ) : null}
+    </>
+  );
+}
+
+/**
+ * Calendar sheet for jumping to any past (or current) day.
+ *
+ * The content is remounted each time the sheet opens (via `key`), so the
+ * `useState` initialisers run fresh and the sheet always opens on the current
+ * value. This replaces the old `useEffect` + `setState` pattern that H6 tracked.
+ */
+export function DayPickerSheet({
+  visible,
+  value,
+  maxDate,
+  onSelect,
+  onClose,
+  weekStart = DEFAULT_WEEK_START,
+}: DayPickerProps) {
+  const [openCount, setOpenCount] = useState(0);
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+    >
+      {visible ? (
+        <DayPickerContent
+          key={openCount}
+          value={value}
+          maxDate={maxDate}
+          onSelect={(d) => { setOpenCount((c) => c + 1); onSelect(d); }}
+          onClose={onClose}
+          weekStart={weekStart}
+        />
+      ) : null}
     </Sheet>
   );
 }
+
+// ─── Month Picker ────────────────────────────────────────────────────────────
 
 type MonthPickerProps = {
   visible: boolean;
@@ -160,20 +203,21 @@ type MonthPickerProps = {
   onClose: () => void;
 };
 
-/** Year + 12-month grid for jumping to any past (or current) month. */
-export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onClose }: MonthPickerProps) {
+function MonthPickerContent({
+  year,
+  month,
+  maxDate,
+  onSelect,
+  onClose,
+}: Omit<MonthPickerProps, 'visible'>) {
   const colors = useThemeColors();
   const max = parseDate(maxDate);
   const maxYear = max.getFullYear();
   const maxMonth = max.getMonth() + 1;
   const [shownYear, setShownYear] = useState(year);
 
-  useEffect(() => {
-    if (visible) setShownYear(year);
-  }, [visible, year]);
-
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <>
       <PeriodSelector
         title={`${shownYear}`}
         onPrev={() => setShownYear((y) => y - 1)}
@@ -228,9 +272,31 @@ export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onCl
           }}
         />
       ) : null}
+    </>
+  );
+}
+
+/** Year + 12-month grid for jumping to any past (or current) month. */
+export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onClose }: MonthPickerProps) {
+  const [openCount, setOpenCount] = useState(0);
+
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      {visible ? (
+        <MonthPickerContent
+          key={openCount}
+          year={year}
+          month={month}
+          maxDate={maxDate}
+          onSelect={(y, m) => { setOpenCount((c) => c + 1); onSelect(y, m); }}
+          onClose={onClose}
+        />
+      ) : null}
     </Sheet>
   );
 }
+
+// ─── Year Picker ─────────────────────────────────────────────────────────────
 
 type YearPickerProps = {
   visible: boolean;
@@ -242,22 +308,21 @@ type YearPickerProps = {
 
 const YEAR_SPAN = 12;
 
-/** 12-year grid for jumping to any past (or current) year. */
-export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: YearPickerProps) {
+function YearPickerContent({
+  year,
+  maxYear,
+  onSelect,
+  onClose,
+}: Omit<YearPickerProps, 'visible'>) {
   const colors = useThemeColors();
-  const [spanEnd, setSpanEnd] = useState(maxYear);
-
-  useEffect(() => {
-    if (!visible) return;
-    const aligned = Math.min(maxYear, Math.ceil(year / YEAR_SPAN) * YEAR_SPAN);
-    setSpanEnd(Math.max(year, aligned > maxYear ? maxYear : aligned));
-  }, [visible, year, maxYear]);
+  const aligned = Math.min(maxYear, Math.ceil(year / YEAR_SPAN) * YEAR_SPAN);
+  const [spanEnd, setSpanEnd] = useState(Math.max(year, aligned > maxYear ? maxYear : aligned));
 
   const spanStart = spanEnd - (YEAR_SPAN - 1);
   const years = Array.from({ length: YEAR_SPAN }, (_, i) => spanStart + i);
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <>
       <PeriodSelector
         title={`${spanStart}–${spanEnd}`}
         onPrev={() => setSpanEnd((end) => end - YEAR_SPAN)}
@@ -309,6 +374,25 @@ export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: Y
             onSelect(maxYear);
             onClose();
           }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** 12-year grid for jumping to any past (or current) year. */
+export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: YearPickerProps) {
+  const [openCount, setOpenCount] = useState(0);
+
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      {visible ? (
+        <YearPickerContent
+          key={openCount}
+          year={year}
+          maxYear={maxYear}
+          onSelect={(y) => { setOpenCount((c) => c + 1); onSelect(y); }}
+          onClose={onClose}
         />
       ) : null}
     </Sheet>

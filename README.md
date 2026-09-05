@@ -7,15 +7,17 @@ device; there is no account and no server.
 
 ## Features
 - **Pixel grid** — your whole year at a glance, one color per day.
-- **Multiple moods per day** with a note, fully customizable (color, emoji, label).
+- **Multiple moods per day** with a note, fully customizable (color, face, label).
+  The order you pick them in decides which paints the day.
 - **Insights** — mood frequency chart, current/longest logging streaks, month summaries.
 - **Daily reminder**, **biometric app lock**, and **JSON backup / restore**.
-- **Light & dark** themes that follow your system.
+- **Light & dark** themes — follow your system, or pin one. The accent follows the
+  profile face you pick.
 - 100% offline — local SQLite storage.
 
 ## Tech
 Expo SDK 57 · React Native 0.86 · expo-router · NativeWind v4 · Reanimated 4 ·
-Drizzle ORM + expo-sqlite (`useLiveQuery`) · react-native-gifted-charts.
+Drizzle ORM + expo-sqlite (`useLiveQuery`) · react-native-svg.
 
 ## Getting started
 ```bash

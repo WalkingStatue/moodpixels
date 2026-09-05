@@ -1,5 +1,12 @@
 module.exports = {
   preset: "jest-expo",
+  // Reanimated 4 pulls in react-native-worklets, whose `*.native.ts` entry
+  // requires a native module that does not exist under jest — importing it
+  // throws before any test runs. This resolver (shipped by the package for
+  // exactly this) drops the `.native` extension inside react-native-worklets so
+  // its plain TS implementation is used instead. Needed by any test that
+  // touches PressableScale, i.e. most component tests.
+  resolver: 'react-native-worklets/jest/resolver.js',
   setupFiles: ['<rootDir>/jest.setup.js'],
   setupFilesAfterEnv: [],
   transformIgnorePatterns: [
