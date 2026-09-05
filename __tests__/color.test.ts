@@ -1,6 +1,5 @@
 import {
   darkenColor,
-  getReadableTextColor,
   hexToHSL,
   hexToRgb,
   hslToHex,
@@ -136,32 +135,3 @@ describe('withAlpha', () => {
   });
 });
 
-describe('getReadableTextColor', () => {
-  it('picks dark text on light backgrounds and light on dark', () => {
-    expect(getReadableTextColor('#FFFFFF')).toBe('#18181B');
-    expect(getReadableTextColor('#000000')).toBe('#FFFFFF');
-  });
-
-  it('picks dark text on a pale mood colour', () => {
-    // The bug it was written for: white labels on yellow or cyan.
-    expect(getReadableTextColor('#FDE047')).toBe('#18181B');
-    expect(getReadableTextColor('#67E8F9')).toBe('#18181B');
-  });
-
-  it('is suboptimal in the mid-tone band — see TODO.md D6', () => {
-    /*
-     * Documents the known flaw rather than asserting it is correct. This
-     * switches at relative luminance 0.5, but the true black/white crossover
-     * is ~0.179, so a mid-tone gets white text where black would contrast
-     * more. `preferredTextOn` in the same module does it properly; MoodFace
-     * still uses this one, so changing it is a visual change.
-     */
-    expect(getReadableTextColor('#8FA98F')).toBe('#FFFFFF');
-  });
-
-  it('only ever returns one of the two tokens', () => {
-    for (const hex of ['#22C55E', '#1A7F72', '#F87171', '#2DD4A8', '#808080']) {
-      expect(['#18181B', '#FFFFFF']).toContain(getReadableTextColor(hex));
-    }
-  });
-});

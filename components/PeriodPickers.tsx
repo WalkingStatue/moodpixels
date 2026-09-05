@@ -1,5 +1,5 @@
 import { Modal, Pressable, View } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -49,6 +49,8 @@ function Sheet({
   );
 }
 
+// ─── Day Picker ──────────────────────────────────────────────────────────────
+
 type DayPickerProps = {
   visible: boolean;
   value: string;
@@ -59,36 +61,16 @@ type DayPickerProps = {
   weekStart?: WeekStart;
 };
 
-/** Calendar sheet for jumping to any past (or current) day. */
-export function DayPickerSheet({
-  visible,
+function DayPickerContent({
   value,
   maxDate,
   onSelect,
   onClose,
   weekStart = DEFAULT_WEEK_START,
-}: DayPickerProps) {
+}: Omit<DayPickerProps, 'visible'>) {
   const colors = useThemeColors();
   const parsed = parseDate(value);
   const [[year, month], setMonth] = useState<[number, number]>([parsed.getFullYear(), parsed.getMonth() + 1]);
-
-  /*
-   * Resets the sheet's internal navigation to the current value each time it
-   * opens, so reopening the picker does not resume wherever you last browsed.
-   *
-   * react-hooks/set-state-in-effect is right in principle — the idiomatic fix
-   * is to remount the sheet body with a `key` so its useState initialisers
-   * (which already derive from these props) run again, making the effect
-   * unnecessary. That is a structural change to a mounted-but-hidden sheet
-   * whose open/close animation depends on staying mounted, so it needs device
-   * verification. Tracked as TODO.md H6.
-   */
-  useEffect(() => {
-    if (!visible) return;
-    const d = parseDate(value);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMonth([d.getFullYear(), d.getMonth() + 1]);
-  }, [visible, value]);
 
   const max = parseDate(maxDate);
   const maxYear = max.getFullYear();
@@ -99,7 +81,7 @@ export function DayPickerSheet({
   const colWidth = `${100 / 7}%` as const;
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <>
       <PeriodSelector
         title={MONTH_NAMES[month - 1]}
         badge={`${year}`}
@@ -170,9 +152,47 @@ export function DayPickerSheet({
           }}
         />
       ) : null}
+    </>
+  );
+}
+
+/**
+ * Calendar sheet for jumping to any past (or current) day.
+ *
+ * The content is remounted each time the sheet opens (via `key`), so the
+ * `useState` initialisers run fresh and the sheet always opens on the current
+ * value. This replaces the old `useEffect` + `setState` pattern that H6 tracked.
+ */
+export function DayPickerSheet({
+  visible,
+  value,
+  maxDate,
+  onSelect,
+  onClose,
+  weekStart = DEFAULT_WEEK_START,
+}: DayPickerProps) {
+  const [openCount, setOpenCount] = useState(0);
+
+  return (
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+    >
+      {visible ? (
+        <DayPickerContent
+          key={openCount}
+          value={value}
+          maxDate={maxDate}
+          onSelect={(d) => { setOpenCount((c) => c + 1); onSelect(d); }}
+          onClose={onClose}
+          weekStart={weekStart}
+        />
+      ) : null}
     </Sheet>
   );
 }
+
+// ─── Month Picker ────────────────────────────────────────────────────────────
 
 type MonthPickerProps = {
   visible: boolean;
@@ -183,32 +203,21 @@ type MonthPickerProps = {
   onClose: () => void;
 };
 
-/** Year + 12-month grid for jumping to any past (or current) month. */
-export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onClose }: MonthPickerProps) {
+function MonthPickerContent({
+  year,
+  month,
+  maxDate,
+  onSelect,
+  onClose,
+}: Omit<MonthPickerProps, 'visible'>) {
   const colors = useThemeColors();
   const max = parseDate(maxDate);
   const maxYear = max.getFullYear();
   const maxMonth = max.getMonth() + 1;
   const [shownYear, setShownYear] = useState(year);
 
-  /*
-   * Resets the sheet's internal navigation to the current value each time it
-   * opens, so reopening the picker does not resume wherever you last browsed.
-   *
-   * react-hooks/set-state-in-effect is right in principle — the idiomatic fix
-   * is to remount the sheet body with a `key` so its useState initialisers
-   * (which already derive from these props) run again, making the effect
-   * unnecessary. That is a structural change to a mounted-but-hidden sheet
-   * whose open/close animation depends on staying mounted, so it needs device
-   * verification. Tracked as TODO.md H6.
-   */
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (visible) setShownYear(year);
-  }, [visible, year]);
-
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <>
       <PeriodSelector
         title={`${shownYear}`}
         onPrev={() => setShownYear((y) => y - 1)}
@@ -263,9 +272,31 @@ export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onCl
           }}
         />
       ) : null}
+    </>
+  );
+}
+
+/** Year + 12-month grid for jumping to any past (or current) month. */
+export function MonthPickerSheet({ visible, year, month, maxDate, onSelect, onClose }: MonthPickerProps) {
+  const [openCount, setOpenCount] = useState(0);
+
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      {visible ? (
+        <MonthPickerContent
+          key={openCount}
+          year={year}
+          month={month}
+          maxDate={maxDate}
+          onSelect={(y, m) => { setOpenCount((c) => c + 1); onSelect(y, m); }}
+          onClose={onClose}
+        />
+      ) : null}
     </Sheet>
   );
 }
+
+// ─── Year Picker ─────────────────────────────────────────────────────────────
 
 type YearPickerProps = {
   visible: boolean;
@@ -277,34 +308,21 @@ type YearPickerProps = {
 
 const YEAR_SPAN = 12;
 
-/** 12-year grid for jumping to any past (or current) year. */
-export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: YearPickerProps) {
+function YearPickerContent({
+  year,
+  maxYear,
+  onSelect,
+  onClose,
+}: Omit<YearPickerProps, 'visible'>) {
   const colors = useThemeColors();
-  const [spanEnd, setSpanEnd] = useState(maxYear);
-
-  /*
-   * Resets the sheet's internal navigation to the current value each time it
-   * opens, so reopening the picker does not resume wherever you last browsed.
-   *
-   * react-hooks/set-state-in-effect is right in principle — the idiomatic fix
-   * is to remount the sheet body with a `key` so its useState initialisers
-   * (which already derive from these props) run again, making the effect
-   * unnecessary. That is a structural change to a mounted-but-hidden sheet
-   * whose open/close animation depends on staying mounted, so it needs device
-   * verification. Tracked as TODO.md H6.
-   */
-  useEffect(() => {
-    if (!visible) return;
-    const aligned = Math.min(maxYear, Math.ceil(year / YEAR_SPAN) * YEAR_SPAN);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSpanEnd(Math.max(year, aligned > maxYear ? maxYear : aligned));
-  }, [visible, year, maxYear]);
+  const aligned = Math.min(maxYear, Math.ceil(year / YEAR_SPAN) * YEAR_SPAN);
+  const [spanEnd, setSpanEnd] = useState(Math.max(year, aligned > maxYear ? maxYear : aligned));
 
   const spanStart = spanEnd - (YEAR_SPAN - 1);
   const years = Array.from({ length: YEAR_SPAN }, (_, i) => spanStart + i);
 
   return (
-    <Sheet visible={visible} onClose={onClose}>
+    <>
       <PeriodSelector
         title={`${spanStart}–${spanEnd}`}
         onPrev={() => setSpanEnd((end) => end - YEAR_SPAN)}
@@ -356,6 +374,25 @@ export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: Y
             onSelect(maxYear);
             onClose();
           }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** 12-year grid for jumping to any past (or current) year. */
+export function YearPickerSheet({ visible, year, maxYear, onSelect, onClose }: YearPickerProps) {
+  const [openCount, setOpenCount] = useState(0);
+
+  return (
+    <Sheet visible={visible} onClose={onClose}>
+      {visible ? (
+        <YearPickerContent
+          key={openCount}
+          year={year}
+          maxYear={maxYear}
+          onSelect={(y) => { setOpenCount((c) => c + 1); onSelect(y); }}
+          onClose={onClose}
         />
       ) : null}
     </Sheet>

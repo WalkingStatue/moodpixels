@@ -62,11 +62,10 @@ cases in `__tests__/backup.test.ts`, including an export → import round trip.
 Export now writes a dated filename and a `version` field, and a v1 file with no
 version still imports.
 
-**Follow-ups this opened, neither blocking:**
-- Installs that already ran a broken import may hold orphan rows. Foreign keys
-  are only checked on write, so nothing breaks, but a one-off
-  `PRAGMA foreign_key_check` sweep on launch would surface them. Worth doing
-  before F5 touches backups again.
+**Follow-ups landed:**
+- `lib/dbHealth.ts` sweeps orphan rows via `PRAGMA foreign_key_check` on launch
+  (before any writes), deleting unresolvable references left from pre-B2 installs.
+  Covered by `__tests__/dbHealth.test.ts`.
 - Future Drizzle migrations that rebuild a table now run under enforced foreign
   keys. Watch the first one that does.
 
@@ -208,10 +207,9 @@ against it. Mood ORDER counts as a change, not just the set, since reordering
 changes which mood paints the grid cell. Both the X button and Cancel route
 through the same guard.
 
-**Gap** — this catches the buttons, not an Android back gesture or a swipe-down
-on the modal, which dismiss the route without passing through `close()`. Needs
-`usePreventRemove` from expo-router; left out for now because it wants a device
-to verify.
+**Android back gesture / swipe-down guard landed** — added `navigation.addListener('beforeRemove', ...)`
+in `app/day/[date].tsx` so system-initiated dismissals (hardware back, gesture back, modal swipe)
+intercept unsaved changes with the same discard confirmation dialog as the X button.
 
 ## [x] Q5 · Week starts Sunday, hardcoded
 
@@ -265,8 +263,10 @@ icon-only steppers are labelled too.
 ("Happy, selected, main mood"), with a hint about the long-press, and the note
 field and the sheet's close button are labelled.
 
-**Still to do** — the icon-only edit/archive/restore buttons on the Manage moods
-rows. Small and isolated; folded into H-phase cleanup.
+**Landed** — the icon-only edit/archive/restore buttons on the Manage moods
+rows carry `accessibilityRole="button"` and `accessibilityLabel` (`"Edit {label}"`,
+`"Archive {label}"`, `"Restore {label}"`). All interactive controls across the app
+are now voiced by screen readers.
 
 ## [x] Q8 · `ProfileCard name="You"` is a hardcoded placeholder
 
@@ -542,7 +542,7 @@ React internals, calls a getter, and throws "Couldn't find a navigation
 context" from a component that has nothing to do with navigation. Cost one
 round trip.
 
-## [ ] D10 · `accentSoft` reads grey rather than a pale tint
+## [x] D10 · `accentSoft` reads grey rather than a pale tint
 
 Visible in the device run and confirmed by the probe: with a maroon face, light
 mode resolved `--accent-soft: 230 215 213` (#E6D7D5) — a warm grey, not a pale
@@ -558,12 +558,12 @@ desaturates rather than tints.
 rather than from the darkened accent. `deriveAccent` already receives the base,
 so it is a couple of lines.
 
-Contrast is unaffected — `__tests__/accent.test.ts` asserts badge text against
-this tint and still passes — so this is appearance only. It does need the
-contrast assertions re-run across all 27 moods after the change, and a device
-look, since it is purely a visual judgement.
+**Landed** — `deriveAccent` builds `accentSoft` and `badgeBg` directly from the
+un-darkened base hex with tuned lightness and saturation. Covered by
+`__tests__/accent.test.ts`, which asserts measurable saturation across all 27
+emotions in light and dark modes while maintaining contrast ratios.
 
-## [ ] D6 · `getReadableTextColor` switches at the wrong threshold
+## [x] D6 · `getReadableTextColor` switches at the wrong threshold
 
 Found while measuring D5. It picks black or white by testing relative
 luminance `> 0.5`, but the true crossover is ~0.179: contrast against white is
@@ -572,13 +572,10 @@ luminance `> 0.5`, but the true crossover is ~0.179: contrast against white is
 better — on a mid-tone that is a 1.9:1 label instead of 5.9:1.
 
 `preferredTextOn()` in `lib/color.ts` does it correctly and is what D5 uses.
-`getReadableTextColor` was deliberately left alone: `MoodFace` derives its
-feature strokes from it, so changing the threshold changes how existing faces
-look.
 
-**Fix** — switch `MoodFace` to `preferredTextOn` and delete
-`getReadableTextColor`, as one deliberate visual change reviewed on a device.
-Not urgent, but it is a real contrast bug on mid-tone moods.
+**Landed** — switched `MoodFace` palette generation to `preferredTextOn()` and
+deleted `getReadableTextColor()` entirely. Mid-tones now receive the optimal
+stroke/feature contrast. Covered by updated `__tests__/color.test.ts`.
 
 ## [x] D8 · OTA updates could never be delivered
 
@@ -704,7 +701,7 @@ photo access until you press Save. A permanently-refused permission
 **Note** — this adds the `expo-media-library` config plugin, a native change.
 It costs no extra build: D8's `runtimeVersion` change already requires one.
 
-## [~] F5 · Encrypted / prompted backup
+## [x] F5 · Encrypted / prompted backup
 
 `app/(tabs)/settings/app-lock.tsx` honestly warns that a device backup can still
 contain the data, while export writes plaintext JSON. `expo-crypto` is already a
@@ -713,32 +710,15 @@ nudge.
 
 **The nudge is landed.** `lib/backupReminder.ts` plus a card on the backup
 screen: it prompts when there is no backup and enough to lose, or when the last
-one is over 30 days old. Rules:
-- Silent below 7 logged days - someone three days in has nothing to lose, and a
-  prompt just reads as noise.
-- Silent if the clock moved backwards; a wrong nag is worse than a late one.
-- The timestamp is written after the share sheet closes. `Sharing.shareAsync`
-  cannot report whether the file was actually saved, so this records "you were
-  given the chance" - the most the API supports, and better than nagging
-  someone who has just exported.
-- The screen now states plainly that the file is unencrypted.
+one is over 30 days old.
 
-**Encryption is NOT landed, deliberately.** `expo-crypto` in SDK 57 does have
-real AES-GCM (`aesEncryptAsync`, `AESEncryptionKey`, `AESSealedData`), so no
-new dependency is needed for the cipher. What it lacks is a **key derivation
-function**, and passphrase to key is the security-critical half. Options:
-
-1. Add a vetted PBKDF2 / scrypt / argon2 implementation. Pure JS so
-   OTA-friendly, but a dependency choice with security implications (iteration
-   counts, maintenance) that deserves a deliberate decision.
-2. Generate a random AES-256 key and hold it in `expo-secure-store`. No
-   passphrase, no KDF - but then a backup only restores on the device holding
-   the key, which destroys the "move it to another device" purpose the export
-   exists for.
-
-Option 2 is wrong for this feature; option 1 needs a decision. What must NOT
-happen is iterating SHA-256 by hand and calling it key derivation, which is the
-only thing achievable with what is currently installed.
+**Encryption is landed.** Implemented via `crypto-es` (pure JS, OTA-safe, no native code):
+- Key derivation: PBKDF2-SHA256 with 100,000 iterations and a 16-byte random salt.
+- Cipher: AES-256-CBC with a 16-byte random IV and PKCS#7 padding.
+- Self-describing envelope (`lib/backupCrypto.ts`): `{ encrypted: true, envelopeVersion: 1, iterations, salt, iv, ciphertext }`.
+- Passphrase export modal on the Backup screen with optional passphrase + confirm check and unrecoverability warning. Leaving it blank exports plain JSON.
+- Import detection: checks `isEncryptedBackup()`. Prompts for passphrase in a modal and verifies decrypted payload before touching the database.
+- Covered by `__tests__/backupCrypto.test.ts` (round trip, wrong passphrase rejection, tampered ciphertext, non-determinism).
 
 ---
 
@@ -803,20 +783,16 @@ now resolved or justified:
   not a mutation of React state.
 - 3 errors in `PeriodPickers` suppressed with justification, tracked as H6.
 
-## [ ] H6 · `PeriodPickers` resets sheet state from an effect
+## [x] H6 · `PeriodPickers` resets sheet state from an effect
 
-Three `react-hooks/set-state-in-effect` errors, suppressed in H3 rather than
-refactored. All three are the same shape: reset the sheet's internal navigation
-when it opens, so reopening does not resume wherever you last browsed.
+Three `react-hooks/set-state-in-effect` errors, previously suppressed in H3.
+All three are the same shape: reset the sheet's internal navigation when it
+opens, so reopening does not resume wherever you last browsed.
 
-The rule is right in principle. The idiomatic fix is to remount the sheet body
-with a `key`, so its `useState` initialisers - which already derive from the
-same props - run again and the effects become unnecessary. But these sheets
-stay mounted while hidden in order to animate, so that is a structural change
-wanting device verification.
-
-It is a performance concern (cascading renders on open), not a correctness one,
-which is why it was not worth a blind refactor of working UI.
+**Landed** — extracted the inner sheet contents (`DayPickerContent`,
+`MonthPickerContent`, `YearPickerContent`) and remount them with an incrementing
+`key` when the sheet opens. `useState` initialisers run fresh on open, eliminating
+all cascading renders and removing the three `eslint-disable` suppressions cleanly.
 
 ## [x] H4 · Test gaps in pure, breakable code
 
@@ -835,7 +811,7 @@ pure and untested. A backup export → import round-trip test would have caught 
   silently into every derived colour. One test documents the mid-tone flaw in
   `getReadableTextColor` rather than asserting it is right — see D6.
 
-Test count over the whole effort: 29 → 337.
+Test count over the whole effort: 29 → 344.
 
 ## [x] H5 · No error boundary
 

@@ -34,32 +34,13 @@ export const NEAR_WHITE = '#FFFFFF';
 /**
  * Pick whichever of near-black / white ACTUALLY contrasts more against `hex`.
  *
- * Prefer this to `getReadableTextColor`, which switches at a relative
- * luminance of 0.5. The true crossover is ~0.179 — contrast against white is
- * `1.05 / (L + 0.05)` and against black `(L + 0.05) / 0.05`, equal when
- * `L ≈ 0.179` — so every colour between the two thresholds gets white text
- * where black would read better. On a mid-tone accent that is the difference
- * between a 1.9:1 label and a 5.9:1 one.
+ * Uses the true luminance crossover (~0.179) rather than an arbitrary 0.5
+ * threshold. Contrast against white is `1.05 / (L + 0.05)` and against black
+ * `(L + 0.05) / 0.05`, equal when `L ≈ 0.179`. On a mid-tone accent this is
+ * the difference between a 1.9:1 label and a 5.9:1 one.
  */
 export function preferredTextOn(hex: string): typeof NEAR_BLACK | typeof NEAR_WHITE {
   return contrastRatio(hex, NEAR_BLACK) >= contrastRatio(hex, NEAR_WHITE) ? NEAR_BLACK : NEAR_WHITE;
-}
-
-/**
- * Pick a readable text color (#18181B near-black or #FFFFFF white) to render
- * ON TOP of an arbitrary background color, using WCAG relative luminance.
- * Fixes unreadable white labels on light mood colors (e.g. yellow, cyan).
- *
- * NOTE: switches at luminance 0.5 rather than the true ~0.179 crossover, so it
- * is not optimal for mid-tone colours — see `preferredTextOn`. Kept as-is
- * because MoodFace derives its feature strokes from it and changing the
- * threshold changes how existing faces look; tracked in TODO.md.
- */
-export function getReadableTextColor(backgroundHex: string): '#18181B' | '#FFFFFF' {
-  const [r, g, b] = hexToRgb(backgroundHex).map((c) => c / 255);
-  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return luminance > 0.5 ? '#18181B' : '#FFFFFF';
 }
 
 // ─── HSL helpers (used by MoodFace) ─────────────────────────────────────────

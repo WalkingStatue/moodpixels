@@ -103,6 +103,8 @@ export default function MoodsListScreen() {
             onPress={() => setArchived(mood.id, false)}
             haptic
             activeScale={0.9}
+            accessibilityRole="button"
+            accessibilityLabel={`Restore ${mood.label}`}
             className="w-10 h-10 items-center justify-center"
           >
             <IconSymbol name="rotate-ccw" size={19} color={colors.accent} />
@@ -113,6 +115,8 @@ export default function MoodsListScreen() {
               onPress={() => router.push(`/settings/moods/${mood.id}`)}
               haptic
               activeScale={0.9}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit ${mood.label}`}
               className="w-10 h-10 items-center justify-center"
             >
               <IconSymbol name="edit-2" size={18} color={colors.textMuted} />
@@ -121,6 +125,8 @@ export default function MoodsListScreen() {
               onPress={() => setArchived(mood.id, true)}
               haptic
               activeScale={0.9}
+              accessibilityRole="button"
+              accessibilityLabel={`Archive ${mood.label}`}
               className="w-10 h-10 -mr-2 items-center justify-center"
             >
               <IconSymbol name="archive" size={18} color={colors.textMuted} />

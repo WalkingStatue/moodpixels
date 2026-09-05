@@ -1,5 +1,5 @@
 import { useColorScheme } from 'nativewind';
-import { contrastRatio, hexToRgb, mixColors, preferredTextOn, withLightness } from './color';
+import { contrastRatio, hexToRgb, preferredTextOn, withLightness } from './color';
 import { useThemeState } from './themeStore';
 
 /**
@@ -80,8 +80,8 @@ export type ColorScheme = 'light' | 'dark';
  * (4.5:1) both against the surface behind them and against their own label.
  */
 const ACCENT = {
-  light: { lightness: 28, softMix: 0.14, badgeTextLightness: 25 },
-  dark: { lightness: 68, softMix: 0.2, badgeTextLightness: 78 },
+  light: { lightness: 28, softLightness: 92, badgeTextLightness: 25 },
+  dark: { lightness: 68, softLightness: 18, badgeTextLightness: 78 },
 } as const;
 
 /** Floor the saturation so a washed-out mood still reads as a colour, not grey. */
@@ -96,14 +96,15 @@ export type AccentTokens = Pick<
 /**
  * Build the accent tokens from one mood colour.
  *
- * `accentSoft` is mixed against the scheme's own background rather than
- * expressed with alpha, matching how the static palette precomputes its tints —
- * see the note in global/global.css.
+ * `accentSoft` is derived from the ORIGINAL mood hex at a forced lightness,
+ * not from the darkened accent. The old approach mixed 14% of a dark (L=28)
+ * accent into the background, which desaturated the tint into a warm grey
+ * rather than a pale hue — see TODO.md D10.
  */
 export function deriveAccent(baseHex: string, scheme: ColorScheme): AccentTokens {
   const config = ACCENT[scheme];
   const accent = withLightness(baseHex, config.lightness, ACCENT_MIN_SATURATION);
-  const soft = mixColors(palette[scheme].background, accent, config.softMix);
+  const soft = withLightness(baseHex, config.softLightness, 30);
 
   return {
     accent,

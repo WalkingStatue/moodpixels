@@ -1,5 +1,5 @@
 import { View, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
@@ -48,6 +48,7 @@ function formatDate(date: string): string {
 export default function DayDetailScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const colors = useThemeColors();
   const toast = useToast();
 
@@ -121,6 +122,28 @@ export default function DayDetailScreen() {
     if (selectedMoods.length !== initial.moods.length) return true;
     return selectedMoods.some((id, i) => id !== initial.moods[i]);
   }, [loaded, note, selectedMoods, initial]);
+
+  /**
+   * Q4 follow-up: intercept system-initiated dismiss (Android back gesture,
+   * iOS swipe-down, hardware back) so unsaved changes are not silently lost.
+   * The X button and Cancel already go through `close()` which has its own
+   * guard; this catches every other path.
+   */
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e: { preventDefault: () => void; data: { action: any } }) => {
+      if (!isDirty) return;
+      e.preventDefault();
+      Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => navigation.dispatch(e.data.action),
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation, isDirty]);
 
   const toggleMood = (id: string) => setSelectedMoods((prev) => toggleSelection(prev, id));
 

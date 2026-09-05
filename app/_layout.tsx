@@ -18,6 +18,7 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
+import { sweepOrphanRows } from '../lib/dbHealth';
 import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
 import { isReminderResponse, reconcileReminder } from '../lib/reminder';
 import { todayStr } from '../lib/streaks';
@@ -125,6 +126,16 @@ function RootContent() {
         await syncDefaultMoods();
       } catch (e) {
         console.error('Failed to seed db', e);
+      }
+
+      // B2 follow-up: installs predating PRAGMA foreign_keys = ON may hold
+      // orphan day_entry_moods rows whose mood_id doesn't resolve. They cause
+      // days to silently vanish from the grid. Safe to delete unconditionally.
+      try {
+        const removed = sweepOrphanRows();
+        if (removed > 0) console.warn(`Removed ${removed} orphan day_entry_moods row(s)`);
+      } catch (e) {
+        console.error('Failed to sweep orphan rows', e);
       }
 
       // The stored reminder flag is a statement of intent; the OS holds the

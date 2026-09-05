@@ -6,7 +6,7 @@ import {
   themeCssVars,
   type ColorScheme,
 } from '../lib/theme';
-import { NEAR_BLACK, NEAR_WHITE, preferredTextOn, relativeLuminance } from '../lib/color';
+import { NEAR_BLACK, NEAR_WHITE, hexToHSL, preferredTextOn, relativeLuminance } from '../lib/color';
 import {
   __resetThemeStore,
   getAccentBase,
@@ -95,11 +95,19 @@ describe('deriveAccent is readable for every mood, in both schemes', () => {
     });
   });
 
-  it.each(SCHEMES)('%s: the soft tint stays distinct from the background', (scheme) => {
-    for (const [, hex] of MOODS) {
+  it.each(SCHEMES)('%s: the soft tint carries real saturation, not grey (D10)', (scheme) => {
+    // The old approach mixed a darkened accent into the background, which
+    // desaturated the tint into a warm grey. The fix derives from the original
+    // hex at high lightness, preserving the hue.
+    const failures = MOODS.filter(([, hex]) => {
       const { accentSoft } = deriveAccent(hex, scheme);
-      expect(accentSoft).not.toBe(palette[scheme].background);
-    }
+      const [, s] = hexToHSL(accentSoft);
+      return s < 10; // anything below 10 is visually grey
+    }).map(([name, hex]) => {
+      const [, s] = hexToHSL(deriveAccent(hex, scheme).accentSoft);
+      return `${name} (${hex}): saturation=${s.toFixed(1)}`;
+    });
+    expect(failures).toEqual([]);
   });
 
   it('produces valid 6-digit hex for every token', () => {

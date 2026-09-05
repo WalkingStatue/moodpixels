@@ -1,8 +1,9 @@
-import { View } from 'react-native';
+import { View, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { db } from '../../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../../db/schema';
 import { Screen } from '../../../components/Screen';
@@ -15,6 +16,12 @@ import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
 import { buildBackup, backupFileName, parseBackup } from '../../../lib/backup';
+import {
+  encryptBackup,
+  decryptBackup,
+  isEncryptedBackup,
+  type EncryptedBackup,
+} from '../../../lib/backupCrypto';
 import { runExternalFlow } from '../../../lib/appLock';
 import {
   BACKUP_STALE_DAYS,
@@ -29,10 +36,21 @@ import { useEffect, useState } from 'react';
 export default function BackupScreen() {
   const router = useRouter();
   const toast = useToast();
+  const insets = useSafeAreaInsets();
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
   const [lastBackupAt, setLastBackupAt] = useState<number | null>(null);
   const colors = useThemeColors();
+
+  // Export passphrase modal state
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportPassphrase, setExportPassphrase] = useState('');
+  const [confirmPassphrase, setConfirmPassphrase] = useState('');
+
+  // Import passphrase modal state
+  const [showImportModal, setShowImportModal] = useState(false);
+  const [importPassphrase, setImportPassphrase] = useState('');
+  const [pendingEncryptedBackup, setPendingEncryptedBackup] = useState<EncryptedBackup | null>(null);
 
   const { data: loggedDays } = useLiveQuery(db.select({ date: dayEntries.date }).from(dayEntries));
 
@@ -44,7 +62,8 @@ export default function BackupScreen() {
   const nudge = backupNudge({ lastBackupAt, entryCount });
   const sinceDays = daysSinceBackup(lastBackupAt);
 
-  const exportData = async () => {
+  const executeExport = async (passphrase?: string) => {
+    setShowExportModal(false);
     setExporting(true);
     try {
       const backup = buildBackup({
@@ -58,7 +77,14 @@ export default function BackupScreen() {
       const file = new File(Paths.document, backupFileName());
       if (file.exists) file.delete();
       file.create();
-      file.write(JSON.stringify(backup, null, 2));
+
+      const rawJson = JSON.stringify(backup, null, 2);
+      if (passphrase && passphrase.length > 0) {
+        const envelope = encryptBackup(rawJson, passphrase);
+        file.write(JSON.stringify(envelope, null, 2));
+      } else {
+        file.write(rawJson);
+      }
 
       if (!(await Sharing.isAvailableAsync())) {
         toast.error('Sharing is not available on this device');
@@ -89,6 +115,48 @@ export default function BackupScreen() {
     }
   };
 
+  const applyBackup = async (raw: unknown) => {
+    // Validated in full BEFORE anything is written. A backup whose logged
+    // moods point at moods it does not contain used to be inserted anyway,
+    // and the grid's leftJoin then dropped those days without a word.
+    const parsed = parseBackup(raw);
+    if (!parsed.ok) {
+      toast.error(parsed.error);
+      return;
+    }
+    const { backup, stats } = parsed;
+
+    await db.transaction(async (tx) => {
+      // Moods first: day_entry_moods.mood_id is a foreign key to them, and
+      // foreign keys are now enforced (see db/db.ts).
+      for (const mood of backup.moods) {
+        await tx
+          .insert(moodDefinitions)
+          .values(mood)
+          .onConflictDoUpdate({ target: moodDefinitions.id, set: mood });
+      }
+      for (const entry of backup.entries) {
+        await tx
+          .insert(dayEntries)
+          .values(entry)
+          .onConflictDoUpdate({ target: dayEntries.date, set: entry });
+      }
+      for (const em of backup.entryMoods) {
+        await tx
+          .insert(dayEntryMoods)
+          .values(em)
+          .onConflictDoUpdate({
+            target: [dayEntryMoods.dayEntryDate, dayEntryMoods.moodId],
+            set: { loggedOrder: em.loggedOrder },
+          });
+      }
+    });
+
+    toast.success(
+      `Imported ${stats.entries} ${stats.entries === 1 ? 'day' : 'days'} and ${stats.moods} moods`,
+    );
+  };
+
   const importData = async () => {
     try {
       const result = await runExternalFlow(() =>
@@ -110,45 +178,14 @@ export default function BackupScreen() {
         return;
       }
 
-      // Validated in full BEFORE anything is written. A backup whose logged
-      // moods point at moods it does not contain used to be inserted anyway,
-      // and the grid's leftJoin then dropped those days without a word.
-      const parsed = parseBackup(raw);
-      if (!parsed.ok) {
-        toast.error(parsed.error);
+      if (isEncryptedBackup(raw)) {
+        setPendingEncryptedBackup(raw);
+        setImportPassphrase('');
+        setShowImportModal(true);
         return;
       }
-      const { backup, stats } = parsed;
 
-      await db.transaction(async (tx) => {
-        // Moods first: day_entry_moods.mood_id is a foreign key to them, and
-        // foreign keys are now enforced (see db/db.ts).
-        for (const mood of backup.moods) {
-          await tx
-            .insert(moodDefinitions)
-            .values(mood)
-            .onConflictDoUpdate({ target: moodDefinitions.id, set: mood });
-        }
-        for (const entry of backup.entries) {
-          await tx
-            .insert(dayEntries)
-            .values(entry)
-            .onConflictDoUpdate({ target: dayEntries.date, set: entry });
-        }
-        for (const em of backup.entryMoods) {
-          await tx
-            .insert(dayEntryMoods)
-            .values(em)
-            .onConflictDoUpdate({
-              target: [dayEntryMoods.dayEntryDate, dayEntryMoods.moodId],
-              set: { loggedOrder: em.loggedOrder },
-            });
-        }
-      });
-
-      toast.success(
-        `Imported ${stats.entries} ${stats.entries === 1 ? 'day' : 'days'} and ${stats.moods} moods`,
-      );
+      await applyBackup(raw);
     } catch (e) {
       console.error('Import failed', e);
       toast.error('Import failed — nothing was changed');
@@ -156,6 +193,36 @@ export default function BackupScreen() {
       setImporting(false);
     }
   };
+
+  const executeDecryptedImport = async () => {
+    if (!pendingEncryptedBackup) return;
+    setImporting(true);
+    try {
+      const dec = decryptBackup(pendingEncryptedBackup, importPassphrase);
+      if (!dec.ok) {
+        toast.error(dec.error);
+        return;
+      }
+      setShowImportModal(false);
+      setPendingEncryptedBackup(null);
+      let parsedJson: unknown;
+      try {
+        parsedJson = JSON.parse(dec.json);
+      } catch {
+        toast.error('Decrypted file is not valid JSON');
+        return;
+      }
+      await applyBackup(parsedJson);
+    } catch (e) {
+      console.error('Decryption failed', e);
+      toast.error('Could not decrypt backup');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const hasExportPassphrase = exportPassphrase.length > 0;
+  const exportMismatch = hasExportPassphrase && exportPassphrase !== confirmPassphrase;
 
   return (
     <Screen scroll>
@@ -200,7 +267,11 @@ export default function BackupScreen() {
             variant="secondary"
             fullWidth
             loading={exporting}
-            onPress={exportData}
+            onPress={() => {
+              setExportPassphrase('');
+              setConfirmPassphrase('');
+              setShowExportModal(true);
+            }}
           />
         </Card>
 
@@ -220,12 +291,184 @@ export default function BackupScreen() {
             failed import never leaves half your data behind.
           </AppText>
           <AppText variant="caption" color="text-textFaint" className="mt-2">
-            The file is plain JSON and is not encrypted — treat it like a diary and keep it
-            somewhere you would keep one. You will be reminded to export again after{' '}
-            {BACKUP_STALE_DAYS} days.
+            Backups can be encrypted with an optional passphrase using AES-256, or exported as plain
+            JSON. You will be reminded to export again after {BACKUP_STALE_DAYS} days.
           </AppText>
         </Card>
       </View>
+
+      {/* Export Passphrase Modal */}
+      <Modal
+        visible={showExportModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowExportModal(false)}
+        statusBarTranslucent
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          className="flex-1 justify-end bg-shadow/50"
+        >
+          <Pressable
+            className="flex-1"
+            onPress={() => setShowExportModal(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+          />
+          <View
+            className="bg-surface rounded-t-3xl px-5 pt-3"
+            style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+          >
+            <View className="w-10 h-1 rounded-full bg-border self-center mb-4" />
+            <AppText variant="title3" className="mb-1">
+              Export Backup
+            </AppText>
+            <AppText variant="caption" color="text-textMuted" className="mb-4">
+              Protect your backup with a passphrase to encrypt it (AES-256), or leave blank for a
+              plain JSON export.
+            </AppText>
+
+            <TextInput
+              value={exportPassphrase}
+              onChangeText={setExportPassphrase}
+              placeholder="Passphrase (optional)"
+              placeholderTextColor={colors.textFaint}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              className="bg-surface border border-border rounded-xl px-4 h-12 text-body text-text mb-3"
+              style={{ fontFamily: 'Inter_400Regular' }}
+              accessibilityLabel="Passphrase"
+            />
+
+            {hasExportPassphrase && (
+              <TextInput
+                value={confirmPassphrase}
+                onChangeText={setConfirmPassphrase}
+                placeholder="Confirm passphrase"
+                placeholderTextColor={colors.textFaint}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                className="bg-surface border border-border rounded-xl px-4 h-12 text-body text-text mb-2"
+                style={{ fontFamily: 'Inter_400Regular' }}
+                accessibilityLabel="Confirm passphrase"
+              />
+            )}
+
+            {exportMismatch && (
+              <AppText variant="caption" className="text-red-500 mb-2">
+                Passphrases do not match
+              </AppText>
+            )}
+
+            {hasExportPassphrase && !exportMismatch && (
+              <AppText variant="caption" color="text-textFaint" className="mb-3">
+                Important: If you set a passphrase, it is never stored. If forgotten, this backup
+                cannot be decrypted.
+              </AppText>
+            )}
+
+            <View className="flex-row gap-3 mt-3">
+              <View className="flex-1">
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => setShowExportModal(false)}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  title={hasExportPassphrase ? 'Export Encrypted' : 'Export Plain'}
+                  variant="primary"
+                  fullWidth
+                  disabled={exportMismatch}
+                  onPress={() => executeExport(hasExportPassphrase ? exportPassphrase : undefined)}
+                />
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Import Passphrase Modal */}
+      <Modal
+        visible={showImportModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowImportModal(false);
+          setPendingEncryptedBackup(null);
+        }}
+        statusBarTranslucent
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          className="flex-1 justify-end bg-shadow/50"
+        >
+          <Pressable
+            className="flex-1"
+            onPress={() => {
+              setShowImportModal(false);
+              setPendingEncryptedBackup(null);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+          />
+          <View
+            className="bg-surface rounded-t-3xl px-5 pt-3"
+            style={{ paddingBottom: Math.max(insets.bottom, 20) }}
+          >
+            <View className="w-10 h-1 rounded-full bg-border self-center mb-4" />
+            <AppText variant="title3" className="mb-1">
+              Encrypted Backup
+            </AppText>
+            <AppText variant="caption" color="text-textMuted" className="mb-4">
+              This backup file is encrypted with AES-256. Enter the passphrase you used when
+              exporting to restore your data.
+            </AppText>
+
+            <TextInput
+              value={importPassphrase}
+              onChangeText={setImportPassphrase}
+              placeholder="Enter passphrase"
+              placeholderTextColor={colors.textFaint}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              className="bg-surface border border-border rounded-xl px-4 h-12 text-body text-text mb-4"
+              style={{ fontFamily: 'Inter_400Regular' }}
+              accessibilityLabel="Passphrase"
+            />
+
+            <View className="flex-row gap-3">
+              <View className="flex-1">
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  fullWidth
+                  onPress={() => {
+                    setShowImportModal(false);
+                    setPendingEncryptedBackup(null);
+                  }}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  title="Decrypt &amp; Restore"
+                  variant="primary"
+                  fullWidth
+                  disabled={!importPassphrase}
+                  loading={importing}
+                  onPress={executeDecryptedImport}
+                />
+              </View>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </Screen>
   );
 }
