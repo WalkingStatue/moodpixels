@@ -1,3 +1,10 @@
+# [0.2.0-preview.3](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.2...v0.2.0-preview.3) (2026-09-05)
+
+
+### Bug Fixes
+
+* omit on trigger in build-dev.yml for EAS manual workflow ([fdc2801](https://github.com/WalkingStatue/moodpixels/commit/fdc2801870572b8984b4c986b61a55fcfb920c86))
+
 # [0.2.0-preview.2](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.1...v0.2.0-preview.2) (2026-09-05)
 
 
