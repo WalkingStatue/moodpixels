@@ -15,6 +15,7 @@ import {
   CBC,
   CipherParams,
   Hex,
+  HmacSHA256,
   PBKDF2,
   Pkcs7,
   SHA256Algo,
@@ -55,6 +56,8 @@ export type EncryptedBackup = {
   iv: string;
   /** Hex-encoded AES-256-CBC ciphertext. */
   ciphertext: string;
+  /** Hex-encoded HMAC-SHA256 authentication tag over the ciphertext. */
+  mac: string;
 };
 
 /**
@@ -97,13 +100,17 @@ export function encryptBackup(
     padding: Pkcs7,
   });
 
+  const ciphertextHex = (encrypted.ciphertext ?? WordArray.create()).toString(Hex);
+  const mac = HmacSHA256(ciphertextHex, key).toString(Hex);
+
   return {
     encrypted: true,
     envelopeVersion: 1,
     iterations,
     salt: salt.toString(Hex),
     iv: iv.toString(Hex),
-    ciphertext: (encrypted.ciphertext ?? WordArray.create()).toString(Hex),
+    ciphertext: ciphertextHex,
+    mac,
   };
 }
 
@@ -127,8 +134,8 @@ export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
  * Decrypt an encrypted backup with the given passphrase.
  *
  * Returns the plaintext JSON string on success, or a human-readable error.
- * A wrong passphrase typically produces garbage that fails padding or JSON.parse,
- * which is reported as a passphrase error rather than exposing raw gibberish.
+ * Uses HMAC-SHA256 authentication tag to reject wrong passphrases or tampered
+ * ciphertexts immediately without exposing raw gibberish.
  */
 export function decryptBackup(envelope: EncryptedBackup, passphrase: string): DecryptResult {
   try {
@@ -136,6 +143,14 @@ export function decryptBackup(envelope: EncryptedBackup, passphrase: string): De
     const iv = Hex.parse(envelope.iv);
     const iterations = envelope.iterations || DEFAULT_PBKDF2_ITERATIONS;
     const key = deriveKey(passphrase, salt, iterations);
+
+    // Verify authentication tag if present (tamper detection and wrong key check)
+    if (envelope.mac) {
+      const expectedMac = HmacSHA256(envelope.ciphertext, key).toString(Hex);
+      if (envelope.mac !== expectedMac) {
+        return { ok: false, error: 'Wrong passphrase — could not decrypt the backup.' };
+      }
+    }
 
     const ciphertext = Hex.parse(envelope.ciphertext);
     const cipherParams = CipherParams.create({ ciphertext });
@@ -151,8 +166,7 @@ export function decryptBackup(envelope: EncryptedBackup, passphrase: string): De
       return { ok: false, error: 'Wrong passphrase — could not decrypt the backup.' };
     }
 
-    // Validate it is actually parseable JSON. A wrong key can sometimes produce
-    // non-empty garbage that is not valid JSON.
+    // Validate it is actually parseable JSON.
     try {
       JSON.parse(json);
     } catch {
