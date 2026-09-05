@@ -1,10 +1,10 @@
 import { View, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
-import { eq } from 'drizzle-orm';
-import { useState, useEffect } from 'react';
+import { desc, eq, sql } from 'drizzle-orm';
+import { useMemo, useState, useEffect } from 'react';
 import { Screen } from '../../components/Screen';
 import { AppText } from '../../components/AppText';
 import { MoodPill } from '../../components/MoodPill';
@@ -18,8 +18,26 @@ import { LoadingState } from '../../components/LoadingState';
 import { useToast } from '../../components/Toast';
 import { useThemeColors } from '../../lib/theme';
 import { MONTH_NAMES } from '../../lib/grid';
+import { promoteToPrimary, toggleSelection } from '../../lib/daySelection';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * Note length limit.
+ *
+ * Was 100, which is a tweet-and-a-half and too short for a journal — some days
+ * the note IS the entry. 500 still keeps the grid's note list scannable.
+ */
+const MAX_NOTE_LENGTH = 500;
+
+/**
+ * How many moods to pin above the full list.
+ *
+ * All 27 emotions are seeded, so the full list is a long scroll on the app's
+ * most-used screen. Six covers a typical person's habitual moods in one screen
+ * without the shortcut becoming a second list to search.
+ */
+const RECENT_LIMIT = 6;
 
 function formatDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number);
@@ -30,6 +48,7 @@ function formatDate(date: string): string {
 export default function DayDetailScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
   const router = useRouter();
+  const navigation = useNavigation();
   const colors = useThemeColors();
   const toast = useToast();
 
@@ -41,49 +60,141 @@ export default function DayDetailScreen() {
       .orderBy(moodDefinitions.sortOrder),
   );
 
+  /**
+   * Most-used moods, so the habitual few are reachable without scrolling.
+   * Ordered by use, then by most recent day logged, so a new favourite climbs
+   * rather than sitting behind a mood abandoned months ago.
+   */
+  const { data: usage } = useLiveQuery(
+    db
+      .select({
+        moodId: dayEntryMoods.moodId,
+        uses: sql<number>`count(*)`.as('uses'),
+        lastUsed: sql<string>`max(${dayEntryMoods.dayEntryDate})`.as('last_used'),
+      })
+      .from(dayEntryMoods)
+      .groupBy(dayEntryMoods.moodId)
+      .orderBy(desc(sql`uses`), desc(sql`last_used`))
+      .limit(RECENT_LIMIT),
+  );
+
   const [selectedMoods, setSelectedMoods] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const [hasExisting, setHasExisting] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  /** What was on disk when the sheet opened, for the dirty check. */
+  const [initial, setInitial] = useState<{ moods: string[]; note: string }>({
+    moods: [],
+    note: '',
+  });
 
   useEffect(() => {
     async function loadExisting() {
       const entry = await db.select().from(dayEntries).where(eq(dayEntries.date, date)).get();
       if (entry) {
-        setHasExisting(true);
-        setNote(entry.note || '');
         const entryMoods = await db
           .select()
           .from(dayEntryMoods)
           .where(eq(dayEntryMoods.dayEntryDate, date))
           .orderBy(dayEntryMoods.loggedOrder);
-        setSelectedMoods(entryMoods.map((em) => em.moodId));
+        const ids = entryMoods.map((em) => em.moodId);
+        const existingNote = entry.note || '';
+
+        setHasExisting(true);
+        setNote(existingNote);
+        setSelectedMoods(ids);
+        setInitial({ moods: ids, note: existingNote });
       }
+      setLoaded(true);
     }
     loadExisting();
   }, [date]);
 
-  const toggleMood = (id: string) => {
-    setSelectedMoods((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
+  /**
+   * Whether anything would be lost by closing now.
+   *
+   * Mood ORDER counts as a change, not just the set: reordering is a real edit
+   * that changes which mood paints the grid cell.
+   */
+  const isDirty = useMemo(() => {
+    if (!loaded) return false;
+    if (note.trim() !== initial.note.trim()) return true;
+    if (selectedMoods.length !== initial.moods.length) return true;
+    return selectedMoods.some((id, i) => id !== initial.moods[i]);
+  }, [loaded, note, selectedMoods, initial]);
+
+  /**
+   * Q4 follow-up: intercept system-initiated dismiss (Android back gesture,
+   * iOS swipe-down, hardware back) so unsaved changes are not silently lost.
+   * The X button and Cancel already go through `close()` which has its own
+   * guard; this catches every other path.
+   */
+  useEffect(() => {
+    const unsubscribe = navigation.addListener('beforeRemove', (e: { preventDefault: () => void; data: { action: any } }) => {
+      if (!isDirty) return;
+      e.preventDefault();
+      Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
+        { text: 'Keep editing', style: 'cancel' },
+        {
+          text: 'Discard',
+          style: 'destructive',
+          onPress: () => navigation.dispatch(e.data.action),
+        },
+      ]);
+    });
+    return unsubscribe;
+  }, [navigation, isDirty]);
+
+  const toggleMood = (id: string) => setSelectedMoods((prev) => toggleSelection(prev, id));
+
+  const promote = (id: string) => {
+    setSelectedMoods((prev) => {
+      const next = promoteToPrimary(prev, id);
+      if (next !== prev) toast.info('Set as the main mood');
+      return next;
+    });
+  };
+
+  const close = () => {
+    if (!isDirty) {
+      router.back();
+      return;
+    }
+    Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => router.back() },
+    ]);
   };
 
   const handleSave = async () => {
-    if (selectedMoods.length === 0) {
-      toast.error('Pick at least one mood');
+    const trimmedNote = note.trim();
+
+    // A day needs a mood OR a note — not necessarily a mood. Requiring one
+    // meant a day you only wanted to write about could not be saved at all.
+    if (selectedMoods.length === 0 && !trimmedNote) {
+      toast.error('Pick a mood or write a note');
       return;
     }
     try {
       const now = new Date().toISOString();
       await db
         .insert(dayEntries)
-        .values({ date, note, createdAt: now, updatedAt: now })
-        .onConflictDoUpdate({ target: dayEntries.date, set: { note, updatedAt: now } });
+        .values({ date, note: trimmedNote, createdAt: now, updatedAt: now })
+        .onConflictDoUpdate({
+          target: dayEntries.date,
+          set: { note: trimmedNote, updatedAt: now },
+        });
 
       // Selection ORDER is the user's mood priority and drives the grid cell
       // color, so the rows are rewritten wholesale rather than merged.
       await db.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date));
-      await db
-        .insert(dayEntryMoods)
-        .values(selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })));
+      if (selectedMoods.length > 0) {
+        await db
+          .insert(dayEntryMoods)
+          .values(
+            selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })),
+          );
+      }
       router.back();
     } catch (e) {
       console.error(e);
@@ -111,7 +222,41 @@ export default function DayDetailScreen() {
     ]);
   };
 
+  // Memoised because `recentMoods` depends on it: a fresh `[]` on every
+  // render would invalidate that memo every time.
+  const activeMoods = useMemo(() => moods ?? [], [moods]);
+
+  /** The pinned shortcut row, in most-used order. */
+  const recentMoods = useMemo(() => {
+    if (!usage?.length) return [];
+    const byId = new Map(activeMoods.map((mood) => [mood.id, mood]));
+    return usage
+      .map((row) => byId.get(row.moodId))
+      .filter((mood): mood is (typeof activeMoods)[number] => !!mood);
+  }, [usage, activeMoods]);
+
   if (!moods) return <LoadingState />;
+
+  const emotionFor = (mood: (typeof activeMoods)[number]): EmotionName | undefined =>
+    // `emotion` is authoritative; labelToEmotion covers custom labels the seed
+    // backfill could not resolve.
+    (mood.emotion as EmotionName | null) ?? labelToEmotion(mood.label);
+
+  const renderPill = (mood: (typeof activeMoods)[number]) => {
+    const index = selectedMoods.indexOf(mood.id);
+    return (
+      <MoodPill
+        label={mood.label}
+        emotion={emotionFor(mood)}
+        emoji={mood.icon}
+        colorHex={mood.colorHex}
+        selected={index !== -1}
+        order={index === -1 ? undefined : index + 1}
+        onPress={() => toggleMood(mood.id)}
+        onLongPress={index > 0 ? () => promote(mood.id) : undefined}
+      />
+    );
+  };
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -129,9 +274,11 @@ export default function DayDetailScreen() {
           </AppText>
         </View>
         <PressableScale
-          onPress={() => router.back()}
+          onPress={close}
           haptic
           activeScale={0.9}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
           className="w-9 h-9 -mr-1 rounded-full items-center justify-center bg-surfaceAlt"
         >
           <IconSymbol name="x" size={19} color={colors.textMuted} />
@@ -144,43 +291,60 @@ export default function DayDetailScreen() {
       >
         <ScrollView className="px-screen" showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {/*
+            Q1: with all 27 emotions seeded, the full list is a long scroll on
+            the screen the app is used from every day. The habitual few are
+            pinned here so a typical day needs no scrolling at all.
+          */}
+          {recentMoods.length > 0 ? (
+            <>
+              <SectionLabel className="mt-2">Your usual</SectionLabel>
+              <View className="flex-row flex-wrap" style={{ marginHorizontal: -4 }}>
+                {recentMoods.map((mood) => (
+                  <View key={`recent-${mood.id}`} style={{ width: '50%' }} className="px-1 mb-2">
+                    {renderPill(mood)}
+                  </View>
+                ))}
+              </View>
+              <SectionLabel className="mt-6">All moods</SectionLabel>
+            </>
+          ) : null}
+
+          {/*
             A fixed two-column grid, not a ragged wrap: pill widths vary with
             label length, so free wrapping leaves uneven gaps and rows that do
             not line up. Each pill fills its column instead.
           */}
-          <View className="flex-row flex-wrap" style={{ marginTop: 10, marginHorizontal: -4 }}>
-            {moods.map((mood) => {
-              // `emotion` is authoritative; labelToEmotion covers custom labels
-              // the seed backfill could not resolve.
-              const emotion = (mood.emotion as EmotionName | null) ?? labelToEmotion(mood.label);
-              return (
-                <View key={mood.id} style={{ width: '50%' }} className="px-1 mb-2">
-                  <MoodPill
-                    label={mood.label}
-                    emotion={emotion}
-                    emoji={mood.icon}
-                    colorHex={mood.colorHex}
-                    selected={selectedMoods.includes(mood.id)}
-                    onPress={() => toggleMood(mood.id)}
-                  />
-                </View>
-              );
-            })}
+          <View
+            className="flex-row flex-wrap"
+            style={{ marginTop: recentMoods.length > 0 ? 0 : 10, marginHorizontal: -4 }}
+          >
+            {activeMoods.map((mood) => (
+              <View key={mood.id} style={{ width: '50%' }} className="px-1 mb-2">
+                {renderPill(mood)}
+              </View>
+            ))}
           </View>
+
+          {selectedMoods.length > 1 ? (
+            <AppText variant="caption" color="text-textFaint" className="mt-1">
+              #1 paints your day in the grid. Hold another mood to promote it.
+            </AppText>
+          ) : null}
 
           <SectionLabel className="mt-6">Note</SectionLabel>
           <TextInput
             value={note}
             onChangeText={setNote}
-            maxLength={100}
+            maxLength={MAX_NOTE_LENGTH}
             multiline
             placeholder="A short note about today…"
             placeholderTextColor={colors.textFaint}
-            className="bg-surface border border-border rounded-xl px-4 py-4 text-body text-text min-h-[96px]"
+            accessibilityLabel="Note about this day"
+            className="bg-surface border border-border rounded-xl px-4 py-4 text-body text-text min-h-[132px]"
             style={{ textAlignVertical: 'top', fontFamily: 'Inter_400Regular' }}
           />
           <AppText variant="caption" color="text-textFaint" className="text-right mt-1.5">
-            {note.length}/100
+            {note.length}/{MAX_NOTE_LENGTH}
           </AppText>
 
           {hasExisting ? (
@@ -200,7 +364,7 @@ export default function DayDetailScreen() {
       */}
       <View className="px-screen pt-3 flex-row border-t border-border" style={{ gap: 12 }}>
         <View className="flex-1">
-          <Button title="Cancel" variant="secondary" fullWidth onPress={() => router.back()} />
+          <Button title="Cancel" variant="secondary" fullWidth onPress={close} />
         </View>
         <View className="flex-1">
           <Button title="Save" leftIcon="check" fullWidth onPress={handleSave} />

@@ -13,8 +13,7 @@ import { SectionLabel } from '../../../components/SectionLabel';
 import { IconSymbol } from '../../../components/IconSymbol';
 import { useToast } from '../../../components/Toast';
 import { useThemeColors } from '../../../lib/theme';
-
-const APP_LOCK_KEY = 'moodpixels_app_lock';
+import { APP_LOCK_KEY, LOCK_GRACE_MS } from '../../../lib/appLock';
 
 export default function AppLockScreen() {
   const router = useRouter();
@@ -66,13 +65,13 @@ export default function AppLockScreen() {
           </View>
           <AppText variant="title3">{isLocked ? 'Your moods are locked' : 'Your moods are open'}</AppText>
           <AppText variant="footnote" color="text-textMuted" className="text-center mt-1.5">
-            When enabled, MoodPixels asks for your fingerprint or face each time you open or return to
-            the app.
+            When enabled, MoodPixels asks for your fingerprint or face each time you open the app, or
+            return to it after {Math.round(LOCK_GRACE_MS / 1000)} seconds away.
           </AppText>
         </Card>
 
         <SectionLabel className="mt-8">Security</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="lock"
             label="Require authentication"

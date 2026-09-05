@@ -6,7 +6,7 @@ import { Mouth } from './parts/Mouth';
 import { Details } from './parts/Details';
 import { emotionMap } from './emotionMap';
 import { moodColors } from './moodColors';
-import { darkenColor, lightenColor, mixColors, getReadableTextColor } from '../../lib/color';
+import { darkenColor, lightenColor, mixColors, preferredTextOn, NEAR_BLACK } from '../../lib/color';
 import type { FacePalette, MoodFaceProps } from './types';
 
 /** Below this size the 3D layers are sub-pixel, so we render flat instead. */
@@ -21,7 +21,7 @@ const FLAT_THRESHOLD = 28;
  * moods. Pupils stay dark in both cases because they sit on the white sclera.
  */
 function buildPalette(base: string): FacePalette {
-  const baseIsLight = getReadableTextColor(base) === '#18181B';
+  const baseIsLight = preferredTextOn(base) === NEAR_BLACK;
   return {
     face: base,
     stroke: baseIsLight ? darkenColor(base, 46, 22) : lightenColor(base, 50, -18),

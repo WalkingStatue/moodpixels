@@ -1,7 +1,6 @@
 import { View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
@@ -15,64 +14,69 @@ import { PressableScale } from '../../../components/PressableScale';
 import { IconSymbol } from '../../../components/IconSymbol';
 import { useToast } from '../../../components/Toast';
 import { useThemeColors } from '../../../lib/theme';
+import {
+  cancelReminder,
+  format12h,
+  loadReminderSettings,
+  saveReminderEnabled,
+  saveReminderTime,
+  scheduleReminder,
+  stepHour,
+  stepMinute,
+  type ReminderTime,
+} from '../../../lib/reminder';
 
-const ENABLED_KEY = 'moodpixels_reminder_enabled';
-const TIME_KEY = 'moodpixels_reminder_time';
-const DEFAULT_HOUR = 21;
-const DEFAULT_MINUTE = 0;
-/** Minute granularity of the stepper. */
-const MINUTE_STEP = 15;
-
-function format12h(hour: number, minute: number): string {
-  const suffix = hour < 12 ? 'AM' : 'PM';
-  const h12 = hour % 12 === 0 ? 12 : hour % 12;
-  return `${h12}:${String(minute).padStart(2, '0')} ${suffix}`;
-}
-
-/** Round-trip a stored "HH:MM" string. */
-function parseTime(value: string | null): [number, number] {
-  if (!value) return [DEFAULT_HOUR, DEFAULT_MINUTE];
-  const [h, m] = value.split(':').map(Number);
-  if (Number.isNaN(h) || Number.isNaN(m)) return [DEFAULT_HOUR, DEFAULT_MINUTE];
-  return [h, m];
-}
-
-/** A single +/- stepper for one time component. */
+/**
+ * A single +/- stepper for one time component.
+ *
+ * Stacked VERTICALLY — minus above, value, plus below — because three of these
+ * side by side in a row could not fit two 36px buttons plus a title-size value
+ * on a narrow screen, and the controls overlapped. A column also puts each
+ * button on its own line of travel, so a repeated tap cannot drift onto the
+ * neighbouring stepper.
+ */
 function Stepper({
   label,
   value,
   onChange,
+  hint,
 }: {
   label: string;
   value: string;
   onChange: (delta: number) => void;
+  /** Spoken instead of `value`, which is a bare number out of context. */
+  hint?: string;
 }) {
   const colors = useThemeColors();
+
+  const button = (delta: 1 | -1) => (
+    <PressableScale
+      onPress={() => onChange(delta)}
+      haptic
+      activeScale={0.88}
+      accessibilityRole="button"
+      accessibilityLabel={`${delta > 0 ? 'Increase' : 'Decrease'} ${label.toLowerCase()}`}
+      className="w-10 h-10 rounded-full items-center justify-center bg-surfaceAlt"
+    >
+      <IconSymbol name={delta > 0 ? 'plus' : 'minus'} size={16} color={colors.text} />
+    </PressableScale>
+  );
+
   return (
     <View className="items-center flex-1">
       <AppText variant="label" color="text-textMuted">
         {label}
       </AppText>
-      <View className="flex-row items-center mt-2">
-        <PressableScale
-          onPress={() => onChange(-1)}
-          haptic
-          activeScale={0.88}
-          className="w-9 h-9 rounded-full items-center justify-center bg-surfaceAlt"
+      <View className="items-center mt-2">
+        {button(1)}
+        <AppText
+          variant="title2"
+          className="my-1.5"
+          accessibilityLabel={hint ?? `${label} ${value}`}
         >
-          <IconSymbol name="minus" size={16} color={colors.text} />
-        </PressableScale>
-        <AppText variant="title2" className="mx-4">
           {value}
         </AppText>
-        <PressableScale
-          onPress={() => onChange(1)}
-          haptic
-          activeScale={0.88}
-          className="w-9 h-9 rounded-full items-center justify-center bg-surfaceAlt"
-        >
-          <IconSymbol name="plus" size={16} color={colors.text} />
-        </PressableScale>
+        {button(-1)}
       </View>
     </View>
   );
@@ -84,67 +88,78 @@ export default function ReminderScreen() {
   const colors = useThemeColors();
 
   const [enabled, setEnabled] = useState(false);
-  const [hour, setHour] = useState(DEFAULT_HOUR);
-  const [minute, setMinute] = useState(DEFAULT_MINUTE);
+  const [time, setTime] = useState<ReminderTime>({ hour: 21, minute: 0 });
   const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    async function load() {
-      const [storedEnabled, storedTime] = await Promise.all([
-        AsyncStorage.getItem(ENABLED_KEY),
-        AsyncStorage.getItem(TIME_KEY),
-      ]);
-      const [h, m] = parseTime(storedTime);
-      setEnabled(storedEnabled === 'true');
-      setHour(h);
-      setMinute(m);
-    }
-    load();
+    /*
+     * Re-read on focus rather than only on mount: reconcileReminder() at launch
+     * can turn the setting off when permission was revoked outside the app, and
+     * this screen must not keep showing the stale "on".
+     */
+    loadReminderSettings().then(({ enabled: storedEnabled, time: storedTime }) => {
+      setEnabled(storedEnabled);
+      setTime(storedTime);
+    });
   }, []);
 
-  /** Cancel first so repeated saves never stack duplicate notifications. */
-  const schedule = async (h: number, m: number) => {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-    await Notifications.scheduleNotificationAsync({
-      content: { title: 'How was your day?', body: 'Tap to log your mood for today.' },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: h, minute: m },
-    });
-  };
-
   const toggleEnabled = async (next: boolean) => {
-    if (next) {
-      const { granted } = await Notifications.requestPermissionsAsync();
-      if (!granted) {
-        toast.error('Notifications are turned off for MoodPixels');
-        return;
+    setBusy(true);
+    try {
+      if (next) {
+        // `granted` covers the provisional-authorization case that a bare
+        // `status === 'granted'` check misses on iOS.
+        const { granted } = await Notifications.requestPermissionsAsync();
+        if (!granted) {
+          toast.error('Notifications are turned off for MoodPixels');
+          return;
+        }
+        await scheduleReminder(time);
+        toast.success(`Reminder set for ${format12h(time.hour, time.minute)}`);
+      } else {
+        await cancelReminder();
+        toast.info('Reminder turned off');
       }
-      await schedule(hour, minute);
-      toast.success(`Reminder set for ${format12h(hour, minute)}`);
-    } else {
-      await Notifications.cancelAllScheduledNotificationsAsync();
-      toast.info('Reminder turned off');
+      setEnabled(next);
+      setDirty(false);
+      await saveReminderEnabled(next);
+    } catch (e) {
+      console.error('Could not update the reminder', e);
+      toast.error('Could not update the reminder');
+    } finally {
+      setBusy(false);
     }
-    setEnabled(next);
-    setDirty(false);
-    await AsyncStorage.setItem(ENABLED_KEY, String(next));
   };
 
   const applyTime = async () => {
-    await AsyncStorage.setItem(TIME_KEY, `${hour}:${minute}`);
-    if (enabled) await schedule(hour, minute);
-    setDirty(false);
-    toast.success(enabled ? `Reminder moved to ${format12h(hour, minute)}` : 'Time saved');
+    setBusy(true);
+    try {
+      await saveReminderTime(time);
+      if (enabled) await scheduleReminder(time);
+      setDirty(false);
+      toast.success(
+        enabled ? `Reminder moved to ${format12h(time.hour, time.minute)}` : 'Time saved',
+      );
+    } catch (e) {
+      console.error('Could not save the reminder time', e);
+      toast.error('Could not save the time');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const stepHour = (delta: number) => {
-    setHour((h) => (h + delta + 24) % 24);
+  const changeHour = (delta: number) => {
+    setTime((t) => ({ ...t, hour: stepHour(t.hour, delta) }));
     setDirty(true);
   };
 
-  const stepMinute = (delta: number) => {
-    setMinute((m) => (m + delta * MINUTE_STEP + 60) % 60);
+  const changeMinute = (delta: number) => {
+    setTime((t) => ({ ...t, minute: stepMinute(t.minute, delta) }));
     setDirty(true);
   };
+
+  const label = format12h(time.hour, time.minute);
 
   return (
     <Screen scroll>
@@ -155,36 +170,53 @@ export default function ReminderScreen() {
           <View className="w-14 h-14 rounded-full bg-accentSoft items-center justify-center mb-3">
             <IconSymbol name="bell" size={24} color={colors.accent} />
           </View>
-          <AppText variant="title2">{format12h(hour, minute)}</AppText>
+          <AppText variant="title2">{label}</AppText>
           <AppText variant="footnote" color="text-textMuted" className="text-center mt-1.5">
             A gentle daily nudge to log how your day went, so your grid stays complete.
           </AppText>
         </Card>
 
         <SectionLabel className="mt-8">Daily reminder</SectionLabel>
-        <Card className="overflow-hidden">
+        <Card>
           <ListRow
             icon="bell"
             label="Remind me every day"
-            sublabel={enabled ? `Scheduled for ${format12h(hour, minute)}` : 'Currently off'}
+            sublabel={enabled ? `Scheduled for ${label}` : 'Currently off'}
             showChevron={false}
-            trailing={<Toggle value={enabled} onValueChange={toggleEnabled} />}
+            trailing={<Toggle value={enabled} onValueChange={toggleEnabled} disabled={busy} />}
             last
           />
         </Card>
 
         <SectionLabel className="mt-8">Time</SectionLabel>
         <Card className="px-4 py-5">
-          <View className="flex-row">
-            <Stepper label="Hour" value={String(hour % 12 === 0 ? 12 : hour % 12)} onChange={stepHour} />
-            <Stepper label="Minute" value={String(minute).padStart(2, '0')} onChange={stepMinute} />
-            <Stepper label="AM / PM" value={hour < 12 ? 'AM' : 'PM'} onChange={() => stepHour(12)} />
+          <View className="flex-row items-start">
+            <Stepper
+              label="Hour"
+              value={String(time.hour % 12 === 0 ? 12 : time.hour % 12)}
+              onChange={changeHour}
+            />
+            <Stepper
+              label="Minute"
+              value={String(time.minute).padStart(2, '0')}
+              onChange={changeMinute}
+            />
+            <Stepper
+              label="AM / PM"
+              value={time.hour < 12 ? 'AM' : 'PM'}
+              hint={time.hour < 12 ? 'Morning' : 'Afternoon'}
+              onChange={() => changeHour(12)}
+            />
           </View>
+
+          <AppText variant="caption" color="text-textFaint" className="text-center mt-3">
+            Reminder at {label}
+          </AppText>
         </Card>
 
         {dirty ? (
           <View className="mt-4">
-            <Button title="Save time" leftIcon="check" fullWidth onPress={applyTime} />
+            <Button title="Save time" leftIcon="check" fullWidth loading={busy} onPress={applyTime} />
           </View>
         ) : null}
       </View>
