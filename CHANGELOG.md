@@ -1,3 +1,15 @@
+# [0.2.0-preview.2](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.1...v0.2.0-preview.2) (2026-09-05)
+
+
+### Bug Fixes
+
+* prevent discard confirmation when saving or clearing day entry ([1515030](https://github.com/WalkingStatue/moodpixels/commit/1515030f65a9f183909817741a9ef74876b355b7))
+
+
+### Features
+
+* update app branding with custom light and dark icons ([d0ae790](https://github.com/WalkingStatue/moodpixels/commit/d0ae790a15ed69f4a7fdd99a38433ba50b4bf864))
+
 # [0.2.0-preview.1](https://github.com/WalkingStatue/moodpixels/compare/v0.1.0...v0.2.0-preview.1) (2026-09-05)
 
 
