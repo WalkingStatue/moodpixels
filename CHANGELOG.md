@@ -1,3 +1,10 @@
+# [0.2.0-preview.4](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.3...v0.2.0-preview.4) (2026-09-05)
+
+
+### Features
+
+* auto back-merge release commits to dev in release workflow ([9dcbb38](https://github.com/WalkingStatue/moodpixels/commit/9dcbb382de9e1b1c65e487d00ee1f7b47c40bd9a))
+
 # [0.2.0-preview.3](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.2...v0.2.0-preview.3) (2026-09-05)
 
 
