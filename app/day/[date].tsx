@@ -4,7 +4,7 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
 import { desc, eq, sql } from 'drizzle-orm';
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { Screen } from '../../components/Screen';
 import { AppText } from '../../components/AppText';
 import { MoodPill } from '../../components/MoodPill';
@@ -51,6 +51,8 @@ export default function DayDetailScreen() {
   const navigation = useNavigation();
   const colors = useThemeColors();
   const toast = useToast();
+  /** Prevents beforeRemove from prompting when dismissal was triggered by a successful save/clear. */
+  const isSaving = useRef(false);
 
   const { data: moods } = useLiveQuery(
     db
@@ -125,23 +127,28 @@ export default function DayDetailScreen() {
 
   /**
    * Q4 follow-up: intercept system-initiated dismiss (Android back gesture,
-   * iOS swipe-down, hardware back) so unsaved changes are not silently lost.
-   * The X button and Cancel already go through `close()` which has its own
-   * guard; this catches every other path.
+   * iOS swipe-down, hardware back) and button dismissals so unsaved changes
+   * are not silently lost. When saving or clearing, isSaving bypasses this guard.
    */
   useEffect(() => {
-    const unsubscribe = navigation.addListener('beforeRemove', (e: { preventDefault: () => void; data: { action: any } }) => {
-      if (!isDirty) return;
-      e.preventDefault();
-      Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
-        { text: 'Keep editing', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: () => navigation.dispatch(e.data.action),
-        },
-      ]);
-    });
+    const unsubscribe = navigation.addListener(
+      'beforeRemove',
+      (e: { preventDefault: () => void; data: { action: any } }) => {
+        if (!isDirty || isSaving.current) return;
+        e.preventDefault();
+        Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
+          { text: 'Keep editing', style: 'cancel' },
+          {
+            text: 'Discard',
+            style: 'destructive',
+            onPress: () => {
+              isSaving.current = true;
+              navigation.dispatch(e.data.action);
+            },
+          },
+        ]);
+      },
+    );
     return unsubscribe;
   }, [navigation, isDirty]);
 
@@ -156,14 +163,7 @@ export default function DayDetailScreen() {
   };
 
   const close = () => {
-    if (!isDirty) {
-      router.back();
-      return;
-    }
-    Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => router.back() },
-    ]);
+    router.back();
   };
 
   const handleSave = async () => {
@@ -195,6 +195,7 @@ export default function DayDetailScreen() {
             selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })),
           );
       }
+      isSaving.current = true;
       router.back();
     } catch (e) {
       console.error(e);
@@ -212,6 +213,7 @@ export default function DayDetailScreen() {
           try {
             await db.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date));
             await db.delete(dayEntries).where(eq(dayEntries.date, date));
+            isSaving.current = true;
             router.back();
           } catch (e) {
             console.error(e);
