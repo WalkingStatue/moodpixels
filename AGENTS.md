@@ -2,6 +2,11 @@
 
 Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
 
+# Pull Requests & Promotion Policy
+
+- **ALWAYS use GitHub Pull Requests (`gh`)**: NEVER perform direct `git merge` or push directly into environment branches (`dev`, `preview`, `staging`, `main`).
+- All promotions must follow: `feature/*` → `dev` → `preview` → `staging` → `main` via PRs (`gh pr create` and `gh pr merge --merge`).
+
 # Release Pipeline Architecture
 
 GitHub Actions handles orchestration (semantic-release, change detection).
@@ -15,3 +20,8 @@ EAS Workflows handle Expo-specific jobs (builds, OTA updates).
 - Native-affecting changes require a new EAS build. JS-only changes ship as OTA updates.
 - Conventional commits are enforced. Use `fix:`, `feat:`, `feat!:`, `BREAKING CHANGE:` etc.
 - Do NOT add `[skip ci]` to commits unless intentional — it will skip the release pipeline.
+
+# Local Builds & Cloud Quotas
+
+- `build-dev.yml` on EAS is set to manual `workflow_dispatch` only to preserve EAS build quota. Build dev clients locally using `npx expo run:android`.
+- When EAS cloud build quota is exhausted, build APKs locally and upload to the GitHub release using `gh release upload <tag> <path_to_apk>`.
