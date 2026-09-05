@@ -4,10 +4,10 @@
 # remove the push trigger and instead rebuild only when native deps change.
 name: Build dev (development)
 
+# Trigger manually via EAS dashboard or CLI to save cloud build quota.
+# Local development builds can be created via `npx expo run:android`.
 on:
-  push:
-    branches:
-      - dev
+  workflow_dispatch:
 
 jobs:
   build_android:
