@@ -132,6 +132,17 @@ jobs:
             echo "**Action**: Triggered EAS Update Workflow (\`${{ steps.env_vars.outputs.update_workflow }}\`). OTA update is processing — no reinstall needed." >> $GITHUB_STEP_SUMMARY
           fi
 
+      # Step 6: Back-merge release commit to dev (keeps dev version & changelog in sync)
+      - name: Back-merge release to dev
+        if: steps.semantic_release.outputs.released == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git fetch origin dev
+          git checkout dev
+          git merge --no-edit origin/${{ github.ref_name }} -m "chore: sync release v${{ steps.semantic_release.outputs.version }} back to dev [skip ci]"
+          git push origin dev
+
       - name: Summary (No Release)
         if: steps.semantic_release.outputs.released == 'false'
         run: |

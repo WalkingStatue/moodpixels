@@ -1,0 +1,47 @@
+# [0.2.0-preview.3](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.2...v0.2.0-preview.3) (2026-09-05)
+
+
+### Bug Fixes
+
+* omit on trigger in build-dev.yml for EAS manual workflow ([fdc2801](https://github.com/WalkingStatue/moodpixels/commit/fdc2801870572b8984b4c986b61a55fcfb920c86))
+
+# [0.2.0-preview.2](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.1...v0.2.0-preview.2) (2026-09-05)
+
+
+### Bug Fixes
+
+* prevent discard confirmation when saving or clearing day entry ([1515030](https://github.com/WalkingStatue/moodpixels/commit/1515030f65a9f183909817741a9ef74876b355b7))
+
+
+### Features
+
+* update app branding with custom light and dark icons ([d0ae790](https://github.com/WalkingStatue/moodpixels/commit/d0ae790a15ed69f4a7fdd99a38433ba50b4bf864))
+
+# [0.2.0-preview.1](https://github.com/WalkingStatue/moodpixels/compare/v0.1.0...v0.2.0-preview.1) (2026-09-05)
+
+
+### Bug Fixes
+
+* add HMAC-SHA256 authentication tag to encrypted backup envelope ([023677d](https://github.com/WalkingStatue/moodpixels/commit/023677dacaecb1f43eda3a2d5bf4dc0dd379f48b))
+* drop vestigial overflow-hidden from grouped setting cards ([76c006d](https://github.com/WalkingStatue/moodpixels/commit/76c006ddabfcaa18f70f5fbbc263024444fe4991))
+* give the theme one authoritative colour scheme ([d659c82](https://github.com/WalkingStatue/moodpixels/commit/d659c82cc25732a156846500bfea5c6fe57e6911))
+* keep the daily reminder honest and make its tap land somewhere ([15fea12](https://github.com/WalkingStatue/moodpixels/commit/15fea129a1b88440ed14f29759bfe024cc1159c5))
+* make future grid cells inert ([ca787d5](https://github.com/WalkingStatue/moodpixels/commit/ca787d5cfa168c75db82a76abb5c48b0eebdc44a))
+* re-resolve theme tokens when switching dark to light ([c3cac07](https://github.com/WalkingStatue/moodpixels/commit/c3cac071165c2fc1cd1875e9cab510dfa181a267))
+* reject malformed backups instead of importing them ([789e9f5](https://github.com/WalkingStatue/moodpixels/commit/789e9f56cac093b111072990a8db078bd0a2cbba))
+* stop the app lock prompting on flows the app itself started ([27ec0b4](https://github.com/WalkingStatue/moodpixels/commit/27ec0b42a89bbeb528e901f5b6a7d8214b29b5d5))
+* stop the seed reverting the user's edits to built-in moods ([a01a9bc](https://github.com/WalkingStatue/moodpixels/commit/a01a9bcaae32a3efac1d0ccad893009936b49085))
+* use the class-based media-library API for saving ([ec4ce55](https://github.com/WalkingStatue/moodpixels/commit/ec4ce5507906be3ba100fffdebe6d290ee4a09db))
+* use the fingerprint runtime policy so OTA updates can be delivered ([967e574](https://github.com/WalkingStatue/moodpixels/commit/967e5740c307bc84dc25a09590b86d232258ee23))
+
+
+### Features
+
+* add appearance and calendar preferences, and an editable name ([ae74f97](https://github.com/WalkingStatue/moodpixels/commit/ae74f9729534c9e9e4be8b0964b277886dfb3994))
+* derive the app's accent from the chosen profile face ([79ab256](https://github.com/WalkingStatue/moodpixels/commit/79ab256bc8766455522cdc262bda012816468ba0))
+* give the shared image a caption and let it be saved ([138ed1d](https://github.com/WalkingStatue/moodpixels/commit/138ed1d4bdbd225515dc1bb7c92d189f1d8619cb))
+* let the profile face be chosen, not just the name ([2e3521a](https://github.com/WalkingStatue/moodpixels/commit/2e3521ab8112b57aa87e5905ba4c5b43f6933962))
+* make notes searchable, and carry valence through backups ([7f83a58](https://github.com/WalkingStatue/moodpixels/commit/7f83a58b7cc95eb354260497d6148afcda7cf651))
+* make the day sheet usable without scrolling, and its order visible ([6a8e172](https://github.com/WalkingStatue/moodpixels/commit/6a8e172ce8b31c8c27687aed0c456d000bbac9ba))
+* score moods by valence and build the insights on top of it ([827b3ee](https://github.com/WalkingStatue/moodpixels/commit/827b3ee44059b4f3a46e8b35ba8bcb8a6c63c407))
+* support encrypted backups and resolve remaining backlog items ([56eb827](https://github.com/WalkingStatue/moodpixels/commit/56eb827fceebafba222fbcde6d58ac2c5066a32a))
