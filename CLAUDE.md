@@ -62,7 +62,8 @@ Data model:
   Feedback via `useToast()` (not `Alert`, except blocking destructive confirms).
 
 ## Branching & CI/CD
-- Branches: `main` (prod) ← `staging` ← `preview` ← `dev` ← `feature/*`. PR features into `dev`.
+- Branches: `main` (prod) ← `staging` ← `preview` ← `dev` ← `feature/*`.
+- **PULL REQUESTS ONLY**: **NEVER use direct `git merge`** or push directly to environment branches (`dev`, `preview`, `staging`, `main`). All promotions and merges must use GitHub PRs (`gh pr create` and `gh pr merge --merge`).
 - **GitHub Actions** = orchestration brain, **EAS Workflows** = build/update hands.
 
 ### CI (`.github/workflows/ci.yml`)
@@ -101,7 +102,7 @@ Data model:
 - `chore:`, `docs:`, `style:`, `refactor:`, `test:` → no release.
 
 ### EAS Workflows (`.eas/workflows/`)
-- `build-dev.yml` — dev client (triggered on push to `dev`)
+- `build-dev.yml` — dev client (manual `workflow_dispatch` only; build dev locally to preserve cloud quota)
 - `build-preview.yml` — internal preview APK
 - `build-staging.yml` — release candidate (triggered on push to `staging`)
 - `deploy-production.yml` — production build from `main`
@@ -114,6 +115,7 @@ Data model:
 - `npx expo start --dev-client` — dev server (JS changes hot-reload wirelessly).
 - `npx expo run:android` — build + install the dev client (needed only when **native** deps change).
 - `npx expo run:android --variant release` — standalone release APK (runs offline, no Metro).
+- `gh release upload <tag> <path_to_apk>` — attach a locally built APK to a GitHub release.
 - `npm run release:check` — dry-run release and check change classification (native vs JS/OTA).
 - `npm run release:preview` — manual release targeting preview channel/profile.
 - `npm run release:production` — manual release targeting production channel/profile.
