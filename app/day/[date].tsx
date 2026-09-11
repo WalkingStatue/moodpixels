@@ -18,6 +18,7 @@ import { LoadingState } from '../../components/LoadingState';
 import { useToast } from '../../components/Toast';
 import { useThemeColors } from '../../lib/theme';
 import { MONTH_NAMES } from '../../lib/grid';
+import * as Haptics from 'expo-haptics';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -63,6 +64,7 @@ export default function DayDetailScreen() {
   }, [date]);
 
   const toggleMood = (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedMoods((prev) => (prev.includes(id) ? prev.filter((m) => m !== id) : [...prev, id]));
   };
 
