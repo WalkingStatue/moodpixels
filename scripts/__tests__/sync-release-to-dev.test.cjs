@@ -30,6 +30,7 @@ function fixture(options = {}) {
     if (command === 'git') {
       switch (args[0]) {
         case 'fetch': return '';
+        case 'tag': return `v${options.latestVersion || env.RELEASE_VERSION}`;
         case 'rev-parse': return release;
         case 'merge-base': {
           if (options.gitError) throw Object.assign(new Error('fetch/reference error'), { status: 128 });
@@ -52,6 +53,7 @@ function fixture(options = {}) {
       case 'list': return JSON.stringify(options.prs || (options.newPr ? [] : [{ number: 42 }]));
       case 'view': return JSON.stringify({ ...validPr, ...options.pr });
       case 'create': return validPr.url;
+      case 'checks': return '';
       case 'merge': return '';
       default: throw new Error(`Unexpected gh command: ${args}`);
     }
@@ -139,12 +141,20 @@ for (const [name, pr] of Object.entries({
   });
 }
 
-test('a no-release rerun uses the checked-out release metadata', () => {
-  const version = require('../../app.json').expo.version;
+test('a no-release rerun uses the latest matching release tag on the source branch', () => {
+  const version = '0.2.0-preview.5';
   const f = fixture({ synced: true, env: {
-    RELEASE_VERSION: '', RELEASE_BRANCH: version.includes('-preview.') ? 'preview' : 'main',
-  } });
+    RELEASE_VERSION: '', RELEASE_BRANCH: 'preview',
+  }, latestVersion: version });
   f.run();
   const revParse = f.calls.find(call => call.args[0] === 'rev-parse');
   assert.equal(revParse.args[1], `refs/tags/v${version}^{commit}`);
+});
+
+test('waits for sync CI before merging when release automation requests it', () => {
+  const f = fixture({ env: { RELEASE_SYNC_WAIT_FOR_CI: 'true' } });
+  f.run();
+  const checks = f.calls.find(call => call.command === 'gh' && call.args[1] === 'checks');
+  assert.deepEqual(checks.args.slice(0, 6), ['pr', 'checks', '42', '--watch', '--interval', '10']);
+  assert.equal(f.writes().at(-1).args[1], 'merge');
 });

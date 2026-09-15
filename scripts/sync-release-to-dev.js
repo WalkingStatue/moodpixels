@@ -15,16 +15,22 @@ function run(command, args, options = {}) {
 function syncRelease({ env = process.env, exec = run, report = console.log } = {}) {
   const repo = env.GITHUB_REPOSITORY;
   const source = env.RELEASE_BRANCH;
-  const version = env.RELEASE_VERSION || require('../app.json').expo.version;
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo || '') || !['preview', 'main'].includes(source)) {
     throw new Error('GITHUB_REPOSITORY and a preview/main RELEASE_BRANCH are required.');
   }
+  const git = (...args) => exec('git', args);
+  const gh = (...args) => exec('gh', [...args, '--repo', repo]);
+  git('fetch', 'origin', 'dev', source, '--tags');
+  const releaseTags = git('tag', '--merged', `origin/${source}`, '--list', 'v*', '--sort=-version:refname')
+    .split(/\r?\n/)
+    .map(tag => tag.slice(1))
+    .filter(version => /^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(version));
+  const version = env.RELEASE_VERSION || releaseTags.find(candidate =>
+    (source === 'preview') === candidate.includes('-preview.'));
   if (!/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/.test(version) ||
       (source === 'preview') !== version.includes('-preview.')) {
     throw new Error(`Release version ${version} does not belong to ${source}.`);
   }
-  const git = (...args) => exec('git', args);
-  const gh = (...args) => exec('gh', [...args, '--repo', repo]);
   const ancestor = (base, head) => {
     try {
       git('merge-base', '--is-ancestor', base, head);
@@ -37,7 +43,6 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
   const tag = `v${version}`;
   const branch = `feature/release-sync-${tag}`;
   const title = `chore: sync release ${tag} back to dev`;
-  git('fetch', 'origin', 'dev', source, '--tags');
   const release = git('rev-parse', `refs/tags/${tag}^{commit}`);
   if (!ancestor(release, `origin/${source}`)) {
     throw new Error(`${tag} is not on origin/${source}.`);
@@ -93,7 +98,7 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
       `Sync semantic-release metadata and history from ${source} at ${tag} (${release}) into dev.`,
       '',
       'The feature branch is pinned to this release with an empty chore commit so PR CI can run.',
-      'Approve workflows to run if GitHub requests it. After CI passes, rerun Release on the source branch or merge this PR with gh pr merge --merge.',
+      'The release workflow waits for PR CI and merges this branch only after every required check passes.',
       'Do not squash or rebase: the release commit must become an ancestor of dev.',
     ].join('\n');
     const url = exec('gh', ['pr', 'create', '--base', 'dev', '--head', branch, '--title', title,
@@ -102,6 +107,17 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
   }
   validatePr(pr);
   report(`Release sync PR: ${pr.url}`);
+  if (env.RELEASE_SYNC_WAIT_FOR_CI === 'true') {
+    try {
+      gh('pr', 'checks', String(pr.number), '--watch', '--interval', '10');
+      pr = readPr(pr.number);
+      validatePr(pr);
+      report(`Release sync CI completed: ${pr.url}`);
+    } catch {
+      report(`Sync pending or failed CI: ${pr.url}`);
+      return;
+    }
+  }
   if (pr.mergeable === 'CONFLICTING') {
     throw new Error(`Sync PR #${pr.number} conflicts with dev; resolve it through the PR.`);
   }

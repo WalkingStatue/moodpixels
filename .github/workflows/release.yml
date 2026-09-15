@@ -144,6 +144,7 @@ jobs:
           GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
           RELEASE_BRANCH: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ steps.semantic_release.outputs.version }}
+          RELEASE_SYNC_WAIT_FOR_CI: 'true'
         run: node scripts/sync-release-to-dev.js
 
       - name: Summary (No Release)
