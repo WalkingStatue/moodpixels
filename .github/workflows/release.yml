@@ -3,18 +3,19 @@
 # WHAT THIS DOES:
 # 1. Runs semantic-release to bump version, tag, changelog, GitHub release
 # 2. Detects if changes are native-affecting or JS-only
-# 3. Triggers the appropriate EAS Workflow:
-#    - Native → eas workflow:run build-*.yml (new binary install required)
-#    - JS-only → eas workflow:run update-*.yml (OTA update, no reinstall)
+# 3. Ships the appropriate artifact:
+#    - Native → GitHub Actions builds a signed Android APK (new install required)
+#    - JS-only → EAS Update publishes an Android OTA update (no reinstall)
 #
 # WHY GITHUB ACTIONS (not EAS Workflows) for this:
 # - semantic-release needs full git history + GITHUB_TOKEN for tags/releases
 # - Change detection is a git diff — no EAS infra needed
-# - EAS build minutes cost money — release logic runs free here
+# - Android builds run on GitHub Actions to avoid EAS Build quota
 #
 # SECRETS REQUIRED:
 # - GITHUB_TOKEN: auto-provided, used by semantic-release
 # - EXPO_TOKEN: manually added repo secret, used by eas workflow:run
+# - RELEASE_SYNC_TOKEN: optional App/PAT token to start sync PR CI without approval
 
 name: Release
 
@@ -25,12 +26,24 @@ on:
       - main
   workflow_dispatch:
 
+# Both release branches sync into dev; serialize them without cancelling releases.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
     name: Release App
+    if: github.ref == 'refs/heads/preview' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.semantic_release.outputs.released }}
+      is_native: ${{ steps.change_type.outputs.is_native }}
+      channel: ${{ steps.env_vars.outputs.channel }}
     permissions:
       contents: write
+      checks: read
+      statuses: read
       issues: write
       pull-requests: write
     steps:
@@ -54,12 +67,10 @@ jobs:
           if [[ "${{ github.ref }}" == "refs/heads/main" ]]; then
             echo "profile=production" >> $GITHUB_OUTPUT
             echo "channel=production" >> $GITHUB_OUTPUT
-            echo "build_workflow=deploy-production.yml" >> $GITHUB_OUTPUT
             echo "update_workflow=update-production.yml" >> $GITHUB_OUTPUT
           else
             echo "profile=preview" >> $GITHUB_OUTPUT
             echo "channel=preview" >> $GITHUB_OUTPUT
-            echo "build_workflow=build-preview.yml" >> $GITHUB_OUTPUT
             echo "update_workflow=update-preview.yml" >> $GITHUB_OUTPUT
           fi
 
@@ -91,22 +102,15 @@ jobs:
         if: steps.semantic_release.outputs.released == 'true'
         run: node scripts/detect-change-type.js
 
-      # Step 3: Setup EAS CLI (only if we released something)
+      # Step 3: Setup EAS CLI for JS-only OTA updates.
       - name: Setup EAS
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
         uses: expo/expo-github-action@v8
-        if: steps.semantic_release.outputs.released == 'true'
         with:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # Step 4a: Native changes → trigger a full build via EAS Workflow
-      - name: Trigger EAS Build Workflow
-        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'true'
-        run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.build_workflow }}
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-
-      # Step 4b: JS-only changes → trigger an OTA update via EAS Workflow
+      # Step 4: JS-only changes → publish an OTA update through EAS Update.
       - name: Trigger EAS Update Workflow
         if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
         run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.update_workflow }} -F message="v${{ steps.semantic_release.outputs.version }}"
@@ -127,24 +131,32 @@ jobs:
           echo "| **Native Changes** | ${{ steps.change_type.outputs.is_native }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.change_type.outputs.is_native }}" == "true" ]]; then
-            echo "**Action**: Triggered EAS Build Workflow (\`${{ steps.env_vars.outputs.build_workflow }}\`). Test and reinstall the binary once done." >> $GITHUB_STEP_SUMMARY
+            echo "**Action**: Triggered the GitHub Actions Android APK build. Test and reinstall the binary once done." >> $GITHUB_STEP_SUMMARY
           else
             echo "**Action**: Triggered EAS Update Workflow (\`${{ steps.env_vars.outputs.update_workflow }}\`). OTA update is processing — no reinstall needed." >> $GITHUB_STEP_SUMMARY
           fi
 
-      # Step 6: Back-merge release commit to dev (keeps dev version & changelog in sync)
-      - name: Back-merge release to dev
-        if: steps.semantic_release.outputs.released == 'true'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git fetch origin dev
-          git checkout dev
-          git merge --no-edit origin/${{ github.ref_name }} -m "chore: sync release v${{ steps.semantic_release.outputs.version }} back to dev [skip ci]"
-          git push origin dev
+      # Step 6: Sync through feature/* -> dev, even if EAS failed. A no-release
+      # rerun retries an existing PR after its CI has passed.
+      - name: Sync release to dev through a PR
+        if: ${{ !cancelled() && steps.semantic_release.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ steps.semantic_release.outputs.version }}
+        run: node scripts/sync-release-to-dev.js
 
       - name: Summary (No Release)
         if: steps.semantic_release.outputs.released == 'false'
         run: |
           echo "### 🚫 No Release Published" >> $GITHUB_STEP_SUMMARY
           echo "Semantic-release determined no new release was necessary based on the commits since the last tag." >> $GITHUB_STEP_SUMMARY
+
+  build_android:
+    name: Build Android APK
+    needs: release
+    if: needs.release.outputs.released == 'true' && needs.release.outputs.is_native == 'true'
+    uses: ./.github/workflows/android-build.yml
+    with:
+      channel: ${{ needs.release.outputs.channel }}
+    secrets: inherit

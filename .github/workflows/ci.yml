@@ -34,3 +34,6 @@ jobs:
 
       - name: Run tests
         run: npm test -- --ci
+
+      - name: Release script regression tests
+        run: node --test scripts/__tests__/*.test.cjs

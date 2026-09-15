@@ -13,5 +13,6 @@ jobs:
     name: OTA Update · production
     type: update
     params:
+      platform: android
       channel: production
       message: ${{ inputs.message || "OTA Update (production)" }}
