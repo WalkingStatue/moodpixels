@@ -53,10 +53,10 @@ jobs:
         run: printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/moodpixels-release.jks"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Generate Android project
-        run: npx expo prebuild --platform android --clean --non-interactive
+        run: npx --no-install expo prebuild --platform android --clean --non-interactive
 
       - name: Configure release signing
         run: node scripts/configure-android-signing.js
