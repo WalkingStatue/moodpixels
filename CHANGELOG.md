@@ -1,3 +1,10 @@
+# [0.2.0-preview.6](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.5...v0.2.0-preview.6) (2026-09-15)
+
+
+### Features
+
+* distribute preview apks with firebase ([dd7bc3f](https://github.com/WalkingStatue/moodpixels/commit/dd7bc3fd76e593980c94780d0ad9fa9f2a26bf9e))
+
 # [0.2.0-preview.5](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.4...v0.2.0-preview.5) (2026-09-15)
 
 
