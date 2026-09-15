@@ -1,3 +1,16 @@
+# [0.2.0-preview.5](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.4...v0.2.0-preview.5) (2026-09-15)
+
+
+### Bug Fixes
+
+* avoid interpolating build channel inputs ([b551c3b](https://github.com/WalkingStatue/moodpixels/commit/b551c3bfe26a9082a30102f0fda83a5e4a1940a7))
+* harden android build dependency setup ([e6c30f6](https://github.com/WalkingStatue/moodpixels/commit/e6c30f62b88db8d436e39b70e3155fd4bd9d3cd5))
+
+
+### Features
+
+* build android releases on github actions ([ffa0af8](https://github.com/WalkingStatue/moodpixels/commit/ffa0af86bb608d5e4a2e65fdbbfd9ba64f901a4d))
+
 # [0.2.0-preview.4](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.3...v0.2.0-preview.4) (2026-09-05)
 
 
