@@ -1,3 +1,10 @@
+# [0.2.0-preview.7](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.6...v0.2.0-preview.7) (2026-09-15)
+
+
+### Bug Fixes
+
+* automate release back-sync after ci ([3bc5c50](https://github.com/WalkingStatue/moodpixels/commit/3bc5c509c73765487c8db4f1dbce8083cdd16d3e))
+
 # [0.2.0-preview.6](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.5...v0.2.0-preview.6) (2026-09-15)
 
 
