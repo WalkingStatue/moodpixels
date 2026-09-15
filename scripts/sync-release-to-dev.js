@@ -12,6 +12,10 @@ function run(command, args, options = {}) {
   }).trim();
 }
 
+function wait(milliseconds) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, milliseconds);
+}
+
 function syncRelease({ env = process.env, exec = run, report = console.log } = {}) {
   const repo = env.GITHUB_REPOSITORY;
   const source = env.RELEASE_BRANCH;
@@ -109,6 +113,18 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
   report(`Release sync PR: ${pr.url}`);
   if (env.RELEASE_SYNC_WAIT_FOR_CI === 'true') {
     try {
+      let attempts = 0;
+      while (!(pr.statusCheckRollup || []).length && attempts < 60) {
+        report(`Waiting for sync CI to start: ${pr.url}`);
+        wait(10_000);
+        pr = readPr(pr.number);
+        validatePr(pr);
+        attempts += 1;
+      }
+      if (!(pr.statusCheckRollup || []).length) {
+        report(`Sync pending: CI did not start within ten minutes: ${pr.url}`);
+        return;
+      }
       gh('pr', 'checks', String(pr.number), '--watch', '--interval', '10');
       pr = readPr(pr.number);
       validatePr(pr);
