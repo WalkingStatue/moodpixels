@@ -77,7 +77,6 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "jest",
-    "build:dev": "eas build --profile development --platform all",
     "release:check": "node scripts/release-manual.js check",
     "release:preview": "node scripts/release-manual.js preview",
     "release:production": "node scripts/release-manual.js production",
