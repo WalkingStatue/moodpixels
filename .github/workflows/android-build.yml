@@ -73,3 +73,32 @@ jobs:
           name: moodpixels-android-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 1
+
+      - name: Restore Firebase distribution credentials
+        if: inputs.channel == 'preview'
+        env:
+          FIREBASE_SERVICE_ACCOUNT_BASE64: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+        run: |
+          test -n "$FIREBASE_SERVICE_ACCOUNT_BASE64"
+          test -n "$FIREBASE_APP_ID"
+          test -n "$FIREBASE_TESTER_GROUPS"
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT_BASE64" | base64 --decode > "$RUNNER_TEMP/firebase-service-account.json"
+
+      - name: Distribute preview APK to Firebase
+        if: inputs.channel == 'preview'
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_TESTER_GROUPS: ${{ secrets.FIREBASE_TESTER_GROUPS }}
+        run: |
+          npx --yes firebase-tools@15.30.1 appdistribution:distribute \
+            android/app/build/outputs/apk/release/app-release.apk \
+            --app "$FIREBASE_APP_ID" \
+            --groups "$FIREBASE_TESTER_GROUPS" \
+            --release-notes "MoodPixels preview build ${GITHUB_SHA}"
+
+      - name: Remove Firebase distribution credentials
+        if: ${{ always() && inputs.channel == 'preview' }}
+        run: rm -f "$RUNNER_TEMP/firebase-service-account.json"

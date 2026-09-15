@@ -35,6 +35,8 @@ MoodPixels uses native modules (SQLite, biometrics, notifications), so it runs i
 
 The GitHub Android build needs four repository secrets from the Android upload keystore: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Reuse the existing EAS key so APKs can update the installed EAS-signed app. The workflow keeps its APK artifact for one day to stay within GitHub Free's 500 MB artifact allowance.
 
+Preview APK builds also distribute to Firebase App Distribution. Add `FIREBASE_SERVICE_ACCOUNT_BASE64` (a base64-encoded Firebase App Distribution Admin service-account JSON key), `FIREBASE_APP_ID`, and `FIREBASE_TESTER_GROUPS` (for example, `preview-testers`) as repository secrets. The Firebase key is decoded only on the GitHub runner and removed after upload.
+
 ## Project layout
 ```
 app/              expo-router routes (tabs: grid, stats, settings; day/[date] modal)
@@ -59,7 +61,7 @@ db/               Drizzle schema, client, migrations
 - **Automated Releases**: Pushes to `preview` and `main` trigger `semantic-release` on GitHub Actions:
   - Detects semver bumps automatically (`fix:` → patch, `feat:` → minor, `BREAKING CHANGE:` → major).
   - Determines if changes affect native code (`app.json` plugins/native configs, native dependencies, `ios/`/`android/` directories).
-  - **Native-affecting** → Triggers the GitHub Actions Android APK workflow. It uses the existing Android signing key stored as GitHub secrets.
+  - **Native-affecting** → Triggers the GitHub Actions Android APK workflow. It uses the existing Android signing key stored as GitHub secrets and distributes preview APKs to Firebase App Distribution.
   - **JS/Asset-only** → Triggers EAS Update workflow to publish an Android-only OTA update without reinstalling. iOS updates are disabled until iOS is supported.
   - **Release back-sync** → Opens `feature/release-sync-v<version>` → `dev` using `gh pr create`. The branch preserves the release tag's history and adds an empty chore commit so the release's `[skip ci]` does not suppress PR CI. Existing PRs are reused only when their base and exact head match; changed branches, duplicate PRs, closed/draft PRs, and conflicts require manual attention. No branch is force-pushed.
   - The sync runs even after an EAS failure and on no-release reruns. A rerun resolves the newest matching release tag on the release branch, never the pre-release workflow checkout. The release job waits for PR CI, then uses `gh pr merge --merge --match-head-commit` only when the PR is mergeable, reviews allow it, and every check has passed. CI failures and conflicts leave the PR open for review. Do not squash or rebase release syncs.
