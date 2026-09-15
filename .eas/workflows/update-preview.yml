@@ -13,5 +13,6 @@ jobs:
     name: OTA Update · preview
     type: update
     params:
+      platform: android
       channel: preview
       message: ${{ inputs.message || "OTA Update (preview)" }}

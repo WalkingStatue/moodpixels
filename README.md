@@ -30,7 +30,10 @@ MoodPixels uses native modules (SQLite, biometrics, notifications), so it runs i
 - **Run on a device (build the dev client):** `npx expo run:android`
 - **Day-to-day:** `npx expo start --dev-client` — JS/UI edits hot-reload over Wi-Fi.
 - **Standalone app (no laptop needed):** `npx expo run:android --variant release`
-- **Cloud build:** `npx eas-cli build --profile preview --platform android`
+- **Signed shareable APK:** Run the **Android APK** GitHub Actions workflow with the `preview` channel. It uses GitHub Actions minutes, not EAS Build quota.
+- **Local preview release:** `npx expo run:android --variant release` — the app is configured to request Android OTA updates from the `preview` channel, so this works when EAS build quota is unavailable.
+
+The GitHub Android build needs four repository secrets from the Android upload keystore: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Reuse the existing EAS key so APKs can update the installed EAS-signed app. The workflow keeps its APK artifact for one day to stay within GitHub Free's 500 MB artifact allowance.
 
 ## Project layout
 ```
@@ -56,8 +59,13 @@ db/               Drizzle schema, client, migrations
 - **Automated Releases**: Pushes to `preview` and `main` trigger `semantic-release` on GitHub Actions:
   - Detects semver bumps automatically (`fix:` → patch, `feat:` → minor, `BREAKING CHANGE:` → major).
   - Determines if changes affect native code (`app.json` plugins/native configs, native dependencies, `ios/`/`android/` directories).
-  - **Native-affecting** → Triggers EAS Build workflow to generate an installable APK.
-  - **JS/Asset-only** → Triggers EAS Update workflow to publish an OTA update without reinstalling.
+  - **Native-affecting** → Triggers the GitHub Actions Android APK workflow. It uses the existing Android signing key stored as GitHub secrets.
+  - **JS/Asset-only** → Triggers EAS Update workflow to publish an Android-only OTA update without reinstalling. iOS updates are disabled until iOS is supported.
+  - **Release back-sync** → Opens `feature/release-sync-v<version>` → `dev` using `gh pr create`. The branch preserves the release tag's history and adds an empty chore commit so the release's `[skip ci]` does not suppress PR CI. Existing PRs are reused only when their base and exact head match; changed branches, duplicate PRs, closed/draft PRs, and conflicts require manual attention. No branch is force-pushed.
+  - The sync runs even after an EAS failure and on no-release reruns. It uses `gh pr merge --merge --match-head-commit` only when the PR is mergeable, reviews allow it, and CI has passed. Pending/absent checks leave the PR open with a link in the job summary. After CI passes, rerun **Release** on the original release branch, or merge that PR with `gh pr merge <number> --merge`. Do not squash or rebase release syncs.
+  - Enable **Allow GitHub Actions to create and approve pull requests** in repository Actions settings. PR CI created with `GITHUB_TOKEN` may require **Approve workflows to run** in the PR. For unattended CI startup, optionally set `RELEASE_SYNC_TOKEN` to a repository-scoped App/PAT token with contents and pull-request write permissions plus checks and commit-status read permissions. This does not enable repository auto-merge; a pending PR still needs a rerun or a manual PR merge after checks pass.
+
+Release script regression checks: `node --test scripts/__tests__/*.test.cjs`.
 
 See `CLAUDE.md` and `AGENTS.md` for full architecture notes.
 

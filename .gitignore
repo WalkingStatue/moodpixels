@@ -47,3 +47,7 @@ example
 
 # CI artifacts
 .release-version
+
+# Downloaded Android signing credentials (stored as GitHub Actions secrets).
+credentials.json
+credentials/

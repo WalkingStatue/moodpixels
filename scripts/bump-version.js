@@ -20,3 +20,11 @@ const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
 packageJson.version = version;
 fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson, null, 2) + '\n');
 console.log(`Bumped package.json version to ${version}`);
+
+// npm ci does not update root package metadata. Keep it in the release commit.
+const packageLockPath = path.resolve(__dirname, '../package-lock.json');
+const packageLock = JSON.parse(fs.readFileSync(packageLockPath, 'utf8'));
+packageLock.version = version;
+packageLock.packages[''].version = version;
+fs.writeFileSync(packageLockPath, JSON.stringify(packageLock, null, 2) + '\n');
+console.log(`Bumped package-lock.json root versions to ${version}`);
