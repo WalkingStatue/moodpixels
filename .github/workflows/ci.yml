@@ -9,6 +9,11 @@ on:
   push:
     branches: [dev, preview, staging, main]
 
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+
 jobs:
   test:
     name: Typecheck & unit tests
@@ -20,6 +25,14 @@ jobs:
         with:
           node-version: 20
           cache: npm
+
+      # This is the same query used by release back-sync while it waits for PR CI.
+      # Keep it in CI so token permission regressions fail before promotion.
+      - name: Verify release sync can read PR checks
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr view "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --json statusCheckRollup > /dev/null
 
       # .npmrc pins legacy-peer-deps=true, so this resolves the React 19 /
       # testing-library peer conflict the same way locally and in CI.
