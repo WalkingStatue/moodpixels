@@ -1,3 +1,11 @@
+# [0.2.0-preview.9](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.8...v0.2.0-preview.9) (2026-09-24)
+
+
+### Bug Fixes
+
+* grant workflow token actions read for sync checks ([078d33f](https://github.com/WalkingStatue/moodpixels/commit/078d33f6651812a093bd8355d15eb863c44511cd))
+* read release sync checks with workflow token ([b23b2a4](https://github.com/WalkingStatue/moodpixels/commit/b23b2a428b21737a76970e975dc748c702e8b73f))
+
 # [0.2.0-preview.8](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.7...v0.2.0-preview.8) (2026-09-21)
 
 
