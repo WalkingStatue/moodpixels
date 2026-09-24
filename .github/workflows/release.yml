@@ -41,6 +41,7 @@ jobs:
       is_native: ${{ steps.change_type.outputs.is_native }}
       channel: ${{ steps.env_vars.outputs.channel }}
     permissions:
+      actions: read
       contents: write
       checks: read
       statuses: read
