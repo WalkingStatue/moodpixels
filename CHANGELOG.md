@@ -1,3 +1,10 @@
+# [0.2.0-preview.12](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.11...v0.2.0-preview.12) (2026-09-24)
+
+
+### Bug Fixes
+
+* share Android signing path with Gradle ([9f1a88d](https://github.com/WalkingStatue/moodpixels/commit/9f1a88ddf5a28278a3f9320b3550f3d9651f5f40))
+
 # [0.2.0-preview.11](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.10...v0.2.0-preview.11) (2026-09-24)
 
 
