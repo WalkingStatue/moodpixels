@@ -66,7 +66,13 @@ jobs:
 
       - name: Build signed release APK
         working-directory: android
-        run: ./gradlew :app:assembleRelease
+        # Keep the clean CI build within the runner's memory budget. Android
+        # lint's release analysis can exhaust Expo's generated 1 GiB metaspace.
+        run: |
+          ./gradlew :app:assembleRelease \
+            --max-workers=2 \
+            --no-parallel \
+            '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
