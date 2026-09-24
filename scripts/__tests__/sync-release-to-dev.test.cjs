@@ -152,9 +152,19 @@ test('a no-release rerun uses the latest matching release tag on the source bran
 });
 
 test('waits for sync CI before merging when release automation requests it', () => {
-  const f = fixture({ env: { RELEASE_SYNC_WAIT_FOR_CI: 'true' } });
+  const f = fixture({ env: {
+    RELEASE_SYNC_WAIT_FOR_CI: 'true',
+    RELEASE_SYNC_CHECKS_TOKEN: 'checks-token',
+    GH_TOKEN: 'sync-token',
+  } });
   f.run();
   const checks = f.calls.find(call => call.command === 'gh' && call.args[1] === 'checks');
   assert.deepEqual(checks.args.slice(0, 6), ['pr', 'checks', '42', '--watch', '--interval', '10']);
+  assert.equal(checks.settings.env.GH_TOKEN, 'checks-token');
+  const views = f.calls.filter(call => call.command === 'gh' && call.args[1] === 'view');
+  assert.ok(views.length > 0);
+  assert.ok(views.every(call => call.settings.env.GH_TOKEN === 'checks-token'));
+  const merge = f.calls.find(call => call.command === 'gh' && call.args[1] === 'merge');
+  assert.equal(merge.settings.env, undefined);
   assert.equal(f.writes().at(-1).args[1], 'merge');
 });
