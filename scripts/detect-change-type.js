@@ -89,6 +89,13 @@ for (const file of changedFiles) {
     continue;
   }
 
+  if (file === '.github/workflows/android-build.yml' ||
+      file === 'scripts/configure-android-signing.js') {
+    isNative = true;
+    nativeReasons.push(`Android build configuration: ${file}`);
+    continue;
+  }
+
   // 3. app.json — only native if specific keys changed (not just version bump)
   if (file === 'app.json') {
     const nativeKeyChanges = checkAppJsonNativeChanges(baseRef, headRef);
