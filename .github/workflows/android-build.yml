@@ -67,7 +67,7 @@ jobs:
       - name: Build signed release APK
         working-directory: android
         # Keep the clean CI build within the runner's memory budget. Android
-        # lint's release analysis can exhaust Expo's generated 1 GiB metaspace.
+        # lint's release analysis can exhaust the generated metaspace limit.
         run: |
           ./gradlew :app:assembleRelease \
             --max-workers=2 \
