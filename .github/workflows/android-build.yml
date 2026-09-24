@@ -3,6 +3,10 @@ name: Android APK
 on:
   workflow_call:
     inputs:
+      ref:
+        description: Exact released commit to build.
+        required: false
+        type: string
       channel:
         description: EAS Update channel embedded in the APK.
         required: true
@@ -31,6 +35,8 @@ jobs:
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
 
       - name: Reserve disk space for native compilation
         run: |
