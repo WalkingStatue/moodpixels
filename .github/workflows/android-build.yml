@@ -36,12 +36,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
-
       - name: Verify signing secrets
         run: |
           test -n "$ANDROID_KEYSTORE_BASE64"
@@ -57,6 +51,13 @@ jobs:
 
       - name: Generate Android project
         run: npx --no-install expo prebuild --platform android --clean --non-interactive
+
+      # Gradle files do not exist until Expo prebuild generates android/.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
 
       - name: Configure release signing
         run: node scripts/configure-android-signing.js
