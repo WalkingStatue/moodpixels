@@ -90,6 +90,7 @@ for (const file of changedFiles) {
   }
 
   if (file === '.github/workflows/android-build.yml' ||
+      file === 'scripts/android-ci.init.gradle' ||
       file === 'scripts/configure-android-signing.js') {
     isNative = true;
     nativeReasons.push(`Android build configuration: ${file}`);

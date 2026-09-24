@@ -40,6 +40,7 @@ jobs:
       released: ${{ steps.semantic_release.outputs.released }}
       is_native: ${{ steps.change_type.outputs.is_native }}
       channel: ${{ steps.env_vars.outputs.channel }}
+      release_ref: ${{ steps.semantic_release.outputs.release_ref }}
     permissions:
       actions: read
       contents: write
@@ -88,6 +89,7 @@ jobs:
             VERSION=$(cat .release-version)
             echo "released=true" >> $GITHUB_OUTPUT
             echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "release_ref=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
             echo "✅ Released version: $VERSION"
           else
             echo "released=false" >> $GITHUB_OUTPUT
@@ -162,4 +164,5 @@ jobs:
     uses: ./.github/workflows/android-build.yml
     with:
       channel: ${{ needs.release.outputs.channel }}
+      ref: ${{ needs.release.outputs.release_ref }}
     secrets: inherit
