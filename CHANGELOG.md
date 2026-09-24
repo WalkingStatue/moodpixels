@@ -1,3 +1,10 @@
+# [0.2.0-preview.10](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.9...v0.2.0-preview.10) (2026-09-24)
+
+
+### Bug Fixes
+
+* align native build and update channels ([f5c3f5c](https://github.com/WalkingStatue/moodpixels/commit/f5c3f5c043be4159c6dd1ed1fadaa7f45485d05f))
+
 # [0.2.0-preview.9](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.8...v0.2.0-preview.9) (2026-09-24)
 
 
