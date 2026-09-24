@@ -1,3 +1,11 @@
+# [0.2.0-preview.14](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.13...v0.2.0-preview.14) (2026-09-24)
+
+
+### Bug Fixes
+
+* build APK from the versioned release commit ([8e8c0cc](https://github.com/WalkingStatue/moodpixels/commit/8e8c0cca168243fc5f25b25e1fe511dd84b331af))
+* harden Android lint archives and build diagnostics ([ec0677a](https://github.com/WalkingStatue/moodpixels/commit/ec0677a0158b0bf59686e6be3a028843157d7659))
+
 # [0.2.0-preview.13](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.12...v0.2.0-preview.13) (2026-09-24)
 
 
