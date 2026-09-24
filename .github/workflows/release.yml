@@ -41,6 +41,7 @@ jobs:
       is_native: ${{ steps.change_type.outputs.is_native }}
       channel: ${{ steps.env_vars.outputs.channel }}
     permissions:
+      actions: read
       contents: write
       checks: read
       statuses: read
@@ -142,6 +143,7 @@ jobs:
         if: ${{ !cancelled() && steps.semantic_release.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          RELEASE_SYNC_CHECKS_TOKEN: ${{ github.token }}
           RELEASE_BRANCH: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ steps.semantic_release.outputs.version }}
           RELEASE_SYNC_WAIT_FOR_CI: 'true'

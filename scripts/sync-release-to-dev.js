@@ -24,6 +24,12 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
   }
   const git = (...args) => exec('git', args);
   const gh = (...args) => exec('gh', [...args, '--repo', repo]);
+  const ghChecks = (...args) => exec('gh', [...args, '--repo', repo], {
+    env: {
+      ...env,
+      GH_TOKEN: env.RELEASE_SYNC_CHECKS_TOKEN || env.GH_TOKEN,
+    },
+  });
   git('fetch', 'origin', 'dev', source, '--tags');
   const releaseTags = git('tag', '--merged', `origin/${source}`, '--list', 'v*', '--sort=-version:refname')
     .split(/\r?\n/)
@@ -75,7 +81,7 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
     '--limit', '100', '--json', 'number'));
   if (prs.length > 1) throw new Error(`Multiple PRs use ${branch}; resolve them manually.`);
   const fields = 'number,url,state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup';
-  const readPr = number => JSON.parse(gh('pr', 'view', String(number), '--json', fields));
+  const readPr = number => JSON.parse(ghChecks('pr', 'view', String(number), '--json', fields));
   const validatePr = pr => {
     if (pr.baseRefName !== 'dev' || pr.headRefName !== branch ||
         pr.headRefOid !== head || pr.isCrossRepository || pr.isDraft || pr.state !== 'OPEN') {
@@ -125,7 +131,7 @@ function syncRelease({ env = process.env, exec = run, report = console.log } = {
         report(`Sync pending: CI did not start within ten minutes: ${pr.url}`);
         return;
       }
-      gh('pr', 'checks', String(pr.number), '--watch', '--interval', '10');
+      ghChecks('pr', 'checks', String(pr.number), '--watch', '--interval', '10');
       pr = readPr(pr.number);
       validatePr(pr);
       report(`Release sync CI completed: ${pr.url}`);
