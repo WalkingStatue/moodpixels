@@ -1,3 +1,10 @@
+# [0.2.0-preview.13](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.12...v0.2.0-preview.13) (2026-09-24)
+
+
+### Bug Fixes
+
+* bound Android CI Gradle memory usage ([e454454](https://github.com/WalkingStatue/moodpixels/commit/e4544540ca0f2211194c784e276e76650a1e76bf))
+
 # [0.2.0-preview.12](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.11...v0.2.0-preview.12) (2026-09-24)
 
 
