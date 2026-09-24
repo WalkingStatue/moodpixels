@@ -81,7 +81,15 @@ for (const file of changedFiles) {
     continue;
   }
 
-  // 2. app.json — only native if specific keys changed (not just version bump)
+  // 2. Dynamic app config can change generated Android manifest values, including
+  // the EAS Update channel embedded in GitHub-built APKs.
+  if (file === 'app.config.js' || file === 'app.config.ts') {
+    isNative = true;
+    nativeReasons.push(`Native app configuration: ${file}`);
+    continue;
+  }
+
+  // 3. app.json — only native if specific keys changed (not just version bump)
   if (file === 'app.json') {
     const nativeKeyChanges = checkAppJsonNativeChanges(baseRef, headRef);
     if (nativeKeyChanges.length > 0) {
@@ -91,7 +99,7 @@ for (const file of changedFiles) {
     continue;
   }
 
-  // 3. package.json — check if dependencies (not just version) changed
+  // 4. package.json — check if dependencies (not just version) changed
   if (file === 'package.json') {
     const depChanges = checkPackageJsonDependencyChanges(baseRef, headRef);
     if (depChanges.length > 0) {
@@ -101,7 +109,7 @@ for (const file of changedFiles) {
     continue;
   }
 
-  // 4. Lock files — skip (we check the actual package.json deps above)
+  // 5. Lock files — skip (we check the actual package.json deps above)
   if (file === 'package-lock.json' || file === 'yarn.lock' || file === 'pnpm-lock.yaml') {
     continue;
   }
