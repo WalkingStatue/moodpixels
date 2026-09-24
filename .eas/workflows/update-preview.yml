@@ -12,6 +12,9 @@ jobs:
   update:
     name: OTA Update · preview
     type: update
+    environment: preview
+    env:
+      APP_UPDATE_CHANNEL: preview
     params:
       platform: android
       channel: preview
