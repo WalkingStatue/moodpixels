@@ -1,3 +1,10 @@
+# [0.2.0-preview.8](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.7...v0.2.0-preview.8) (2026-09-21)
+
+
+### Bug Fixes
+
+* wait for release sync ci to start ([c231fc8](https://github.com/WalkingStatue/moodpixels/commit/c231fc8c1d9e82bd09e4335af3389252f591ebe5))
+
 # [0.2.0-preview.7](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.6...v0.2.0-preview.7) (2026-09-15)
 
 
