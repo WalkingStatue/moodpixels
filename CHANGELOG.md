@@ -1,3 +1,10 @@
+# [0.2.0-preview.11](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.10...v0.2.0-preview.11) (2026-09-24)
+
+
+### Bug Fixes
+
+* generate Android project before Gradle caching ([b08d986](https://github.com/WalkingStatue/moodpixels/commit/b08d98633047fa227957ba0e05d82fd5aafc97b3))
+
 # [0.2.0-preview.10](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.9...v0.2.0-preview.10) (2026-09-24)
 
 

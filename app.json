@@ -2,7 +2,7 @@
   "expo": {
     "name": "MoodPixels",
     "slug": "mood-pixels",
-    "version": "0.2.0-preview.10",
+    "version": "0.2.0-preview.11",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "moodpixels",
