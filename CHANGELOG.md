@@ -1,3 +1,16 @@
+# [0.2.0-preview.15](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.14...v0.2.0-preview.15) (2026-09-27)
+
+
+### Bug Fixes
+
+* fail closed for uncertain OTA classification ([a6f0a59](https://github.com/WalkingStatue/moodpixels/commit/a6f0a59818513788604d77232d275268d8df6b20))
+
+
+### Features
+
+* add privacy support details ([b0b4b91](https://github.com/WalkingStatue/moodpixels/commit/b0b4b91c7683525c59251128a23561d5d032a4ef))
+* harden Android releases and journal recovery ([077c9ff](https://github.com/WalkingStatue/moodpixels/commit/077c9ffe0192e47c1a31b9df7847b229869ce5b3))
+
 # [0.2.0-preview.14](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.13...v0.2.0-preview.14) (2026-09-24)
 
 
