@@ -55,7 +55,10 @@ describe('encryptBackup / decryptBackup', () => {
 
   it('rejects a modified authenticated header', () => {
     const envelope = encryptBackup(SAMPLE_JSON, 'password');
-    const tampered: EncryptedBackup = { ...envelope, iv: '00' + envelope.iv.slice(2) };
+    const tampered: EncryptedBackup = {
+      ...envelope,
+      iv: `${envelope.iv.startsWith('00') ? 'ff' : '00'}${envelope.iv.slice(2)}`,
+    };
     expect(decryptBackup(tampered, 'password').ok).toBe(false);
   });
 
