@@ -41,6 +41,7 @@ jobs:
       is_native: ${{ steps.change_type.outputs.is_native }}
       channel: ${{ steps.env_vars.outputs.channel }}
       release_ref: ${{ steps.semantic_release.outputs.release_ref }}
+      version: ${{ steps.semantic_release.outputs.version }}
     permissions:
       actions: read
       contents: write
@@ -134,7 +135,7 @@ jobs:
           echo "| **Native Changes** | ${{ steps.change_type.outputs.is_native }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ steps.change_type.outputs.is_native }}" == "true" ]]; then
-            echo "**Action**: Triggered the GitHub Actions Android APK build. Test and reinstall the binary once done." >> $GITHUB_STEP_SUMMARY
+            echo "**Action**: Triggered the GitHub Actions Android APK build. Test an in-place upgrade before distribution; do not uninstall the existing app." >> $GITHUB_STEP_SUMMARY
           else
             echo "**Action**: Triggered EAS Update Workflow (\`${{ steps.env_vars.outputs.update_workflow }}\`). OTA update is processing — no reinstall needed." >> $GITHUB_STEP_SUMMARY
           fi
@@ -166,3 +167,25 @@ jobs:
       channel: ${{ needs.release.outputs.channel }}
       ref: ${{ needs.release.outputs.release_ref }}
     secrets: inherit
+
+  publish_android_artifacts:
+    name: Attach Android release files
+    needs: [release, build_android]
+    if: needs.release.outputs.released == 'true' && needs.release.outputs.is_native == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed APK and identity
+        uses: actions/download-artifact@v4
+        with:
+          name: moodpixels-android-apk
+          path: release-assets
+      - name: Attach immutable Android release files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "v${{ needs.release.outputs.version }}" \
+            release-assets/app-release.apk \
+            release-assets/moodpixels-build-identity.json \
+            --clobber

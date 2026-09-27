@@ -139,6 +139,12 @@ export default function SettingsScreen() {
             label="App lock"
             sublabel="Require biometrics to open"
             onPress={() => router.push('/settings/app-lock')}
+          />
+          <ListRow
+            icon="shield"
+            label="Privacy & support"
+            sublabel="How MoodPixels handles your data"
+            onPress={() => router.push('/settings/privacy' as never)}
             last
           />
         </Card>
@@ -162,7 +168,7 @@ export default function SettingsScreen() {
         </Card>
 
         <AppText variant="caption" color="text-textFaint" className="text-center mt-8">
-          Everything stays on this device. No account, no cloud.
+          Your journal stays on this device. Backups go only where you choose to share them.
         </AppText>
       </View>
     </Screen>

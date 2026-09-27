@@ -20,7 +20,7 @@ import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
 import { sweepOrphanRows } from '../lib/dbHealth';
 import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
-import { isReminderResponse, reconcileReminder } from '../lib/reminder';
+import { isReminderResponse, reconcileReminder, reminderResponseKey } from '../lib/reminder';
 import { todayStr } from '../lib/streaks';
 import { ToastProvider } from '../components/Toast';
 import { AppearanceProvider, ThemeVarsRoot, useAppearance } from '../components/AppearanceProvider';
@@ -205,9 +205,9 @@ function RootContent() {
     if (!ready || !isAuthenticated || !lastResponse) return;
     if (!isReminderResponse(lastResponse)) return;
 
-    const id = lastResponse.notification.request.identifier;
-    if (handledResponse.current === id) return;
-    handledResponse.current = id;
+    const responseKey = reminderResponseKey(lastResponse);
+    if (handledResponse.current === responseKey) return;
+    handledResponse.current = responseKey;
 
     router.push(`/day/${todayStr()}`);
   }, [ready, isAuthenticated, lastResponse, router]);
