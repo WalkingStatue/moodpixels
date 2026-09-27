@@ -1,3 +1,10 @@
+# [0.2.0-preview.16](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.15...v0.2.0-preview.16) (2026-09-27)
+
+
+### Features
+
+* add MoodPixels public site ([350cb7b](https://github.com/WalkingStatue/moodpixels/commit/350cb7bff44df509f341a41df8c4ee3ad23eb054))
+
 # [0.2.0-preview.15](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.14...v0.2.0-preview.15) (2026-09-27)
 
 
