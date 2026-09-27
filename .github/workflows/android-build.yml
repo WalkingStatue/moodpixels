@@ -29,10 +29,13 @@ jobs:
       contents: read
     env:
       APP_UPDATE_CHANNEL: ${{ inputs.channel }}
+      APP_VARIANT: production
+      ANDROID_VERSION_CODE_BASE: ${{ vars.ANDROID_VERSION_CODE_BASE }}
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,6 +59,12 @@ jobs:
           test -n "$ANDROID_KEYSTORE_PASSWORD"
           test -n "$ANDROID_KEY_ALIAS"
           test -n "$ANDROID_KEY_PASSWORD"
+          test -n "$ANDROID_SIGNING_CERT_SHA256"
+          test -n "$ANDROID_VERSION_CODE_BASE"
+
+      - name: Allocate Android version code
+        run: |
+          echo "ANDROID_VERSION_CODE=$(node scripts/validate-android-version-code.js)" >> "$GITHUB_ENV"
 
       - name: Restore Android signing key
         run: |
@@ -90,6 +99,14 @@ jobs:
             --no-parallel \
             '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1536m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
 
+      - name: Verify APK identity and create release metadata
+        env:
+          ANDROID_PACKAGE: com.walkingstatuesteam.moodpixels
+        run: |
+          node scripts/write-build-identity.js \
+            android/app/build/outputs/apk/release/app-release.apk \
+            android/app/build/outputs/apk/release/moodpixels-build-identity.json
+
       - name: Report remaining build resources
         if: always()
         run: |
@@ -100,7 +117,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: moodpixels-android-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/apk/release/moodpixels-build-identity.json
           if-no-files-found: error
           retention-days: 1
 

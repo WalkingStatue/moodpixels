@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22.13.0
           cache: npm
 
       # This is the same query used by release back-sync while it waits for PR CI.
@@ -42,6 +42,9 @@ jobs:
 
       - name: TypeScript typecheck
         run: npx tsc --noEmit
+
+      - name: Validate Expo configuration
+        run: npx --no-install expo config --type public --json > /dev/null
 
       - name: Lint
         run: npm run lint

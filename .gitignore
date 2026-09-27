@@ -49,6 +49,7 @@ example
 .release-version
 
 # Downloaded Android signing credentials (stored as GitHub Actions secrets).
+keystore/
 credentials.json
 credentials/
 @walkingstatues-team__mood-pixels-keystore-backup/

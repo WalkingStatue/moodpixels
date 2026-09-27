@@ -53,26 +53,8 @@ if (command === 'check') {
   runCmd(`npx semantic-release --dry-run --branches ${branch}`);
 
 } else if (command === 'preview' || command === 'production') {
-  console.log(`=== Release: ${command} ===`);
-
-  const branch = getBranch();
-  console.log(`\n--- Step 1: Semantic Release (branch: ${branch}) ---`);
-  runCmd(`npx semantic-release --branches ${branch}`);
-
-  console.log('\n--- Step 2: Detect Change Type ---');
-  const isNative = getChangeType();
-
-  const updateWorkflow = command === 'preview' ? 'update-preview.yml' : 'update-production.yml';
-
-  console.log('\n--- Step 3: Trigger release delivery ---');
-  if (isNative) {
-    const channel = command === 'preview' ? 'preview' : 'production';
-    console.log(`🔧 Native changes detected → triggering GitHub Actions Android APK build for ${channel}`);
-    runCmd(`gh workflow run android-build.yml --ref ${branch} -f channel=${channel}`);
-  } else {
-    console.log(`📦 JS-only changes → triggering OTA update: ${updateWorkflow}`);
-    runCmd(`eas workflow:run .eas/workflows/${updateWorkflow}`);
-  }
+  console.error('Manual releases are disabled. Merge through the environment PR flow so GitHub Actions builds the exact released commit.');
+  process.exit(1);
 
 } else {
   console.error("Unknown command. Use 'check', 'preview', or 'production'.");

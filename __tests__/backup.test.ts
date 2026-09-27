@@ -4,6 +4,7 @@ import {
   buildBackup,
   isValidDateKey,
   parseBackup,
+  previewRestore,
   type BackupEntry,
   type BackupEntryMood,
   type BackupMood,
@@ -266,7 +267,18 @@ describe('parseBackup — malformed input', () => {
 
 describe('backupFileName', () => {
   it('dates the file so successive exports do not collide', () => {
-    expect(backupFileName(new Date(2026, 8, 3))).toBe('moodpixels-backup-2026-09-03.json');
-    expect(backupFileName(new Date(2026, 11, 25))).toBe('moodpixels-backup-2026-12-25.json');
+    expect(backupFileName(new Date(2026, 8, 3, 9, 8, 7, 6))).toBe('moodpixels-backup-2026-09-03-090807-006.json');
+    expect(backupFileName(new Date(2026, 11, 25, 1, 2, 3, 4))).toBe('moodpixels-backup-2026-12-25-010203-004.json');
+  });
+});
+
+describe('previewRestore', () => {
+  it('separates new and conflicting dates without changing the backup', () => {
+    const { backup } = expectOk(parseBackup(valid()));
+    expect(previewRestore(backup, ['2026-09-01', '2026-09-04'])).toEqual({
+      newDates: [],
+      conflictingDates: ['2026-09-01'],
+      incomingMoodCount: 1,
+    });
   });
 });

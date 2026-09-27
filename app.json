@@ -42,6 +42,7 @@
         }
       ],
       "expo-sqlite",
+      "expo-notifications",
       "expo-sharing",
       "expo-image",
       [

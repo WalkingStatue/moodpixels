@@ -40,7 +40,7 @@ const SALT_BYTES = 16;
 /** IV length in bytes. AES-CBC uses a 16-byte IV. */
 const IV_BYTES = 16;
 
-export type EncryptedBackup = {
+export type EncryptedBackupV1 = {
   /** Marks the file as encrypted so import can distinguish it. */
   encrypted: true;
   /**
@@ -61,6 +61,17 @@ export type EncryptedBackup = {
 };
 
 /**
+ * Version 2 binds every decrypt-relevant header to the authentication tag and
+ * derives independent encryption and authentication keys. CBC is retained so
+ * no native dependency is needed; encrypt-then-MAC makes it authenticated.
+ */
+export type EncryptedBackupV2 = Omit<EncryptedBackupV1, 'envelopeVersion'> & {
+  envelopeVersion: 2;
+};
+
+export type EncryptedBackup = EncryptedBackupV1 | EncryptedBackupV2;
+
+/**
  * Derive a 256-bit AES key from a passphrase using PBKDF2-SHA256.
  */
 function deriveKey(
@@ -73,6 +84,22 @@ function deriveKey(
     iterations,
     hasher: SHA256Algo,
   });
+}
+
+function deriveKeys(passphrase: string, salt: WordArray, iterations: number) {
+  const material = PBKDF2(passphrase, salt, {
+    keySize: (KEY_BITS * 2) / 32,
+    iterations,
+    hasher: SHA256Algo,
+  });
+  return {
+    encryptionKey: WordArray.create(material.words.slice(0, KEY_BITS / 32), KEY_BITS / 8),
+    authenticationKey: WordArray.create(material.words.slice(KEY_BITS / 32, (KEY_BITS * 2) / 32), KEY_BITS / 8),
+  };
+}
+
+function authenticatedHeader(envelope: Pick<EncryptedBackup, 'envelopeVersion' | 'iterations' | 'salt' | 'iv'>): string {
+  return `${envelope.envelopeVersion}|${envelope.iterations}|${envelope.salt}|${envelope.iv}`;
 }
 
 /** Generate a random WordArray of the given byte length. */
@@ -92,23 +119,24 @@ export function encryptBackup(
 ): EncryptedBackup {
   const salt = randomBytes(SALT_BYTES);
   const iv = randomBytes(IV_BYTES);
-  const key = deriveKey(passphrase, salt, iterations);
+  if (!Number.isInteger(iterations) || iterations < DEFAULT_PBKDF2_ITERATIONS || iterations > 1_000_000) {
+    throw new Error('Backup encryption iteration count is outside the supported range.');
+  }
+  const { encryptionKey, authenticationKey } = deriveKeys(passphrase, salt, iterations);
 
-  const encrypted = AES.encrypt(json, key, {
+  const encrypted = AES.encrypt(json, encryptionKey, {
     iv,
     mode: CBC,
     padding: Pkcs7,
   });
 
   const ciphertextHex = (encrypted.ciphertext ?? WordArray.create()).toString(Hex);
-  const mac = HmacSHA256(ciphertextHex, key).toString(Hex);
+  const header = { envelopeVersion: 2 as const, iterations, salt: salt.toString(Hex), iv: iv.toString(Hex) };
+  const mac = HmacSHA256(`${authenticatedHeader(header)}|${ciphertextHex}`, authenticationKey).toString(Hex);
 
   return {
     encrypted: true,
-    envelopeVersion: 1,
-    iterations,
-    salt: salt.toString(Hex),
-    iv: iv.toString(Hex),
+    ...header,
     ciphertext: ciphertextHex,
     mac,
   };
@@ -122,12 +150,17 @@ export type DecryptResult =
  * Detect whether a parsed JSON object is an encrypted backup envelope.
  */
 export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
-  return (
-    typeof raw === 'object' &&
-    raw !== null &&
-    (raw as Record<string, unknown>).encrypted === true &&
-    typeof (raw as Record<string, unknown>).ciphertext === 'string'
-  );
+  if (typeof raw !== 'object' || raw === null) return false;
+  const value = raw as Record<string, unknown>;
+  const hex = (candidate: unknown, bytes: number) =>
+    typeof candidate === 'string' && new RegExp(`^[a-fA-F0-9]{${bytes * 2}}$`).test(candidate);
+  return value.encrypted === true
+    && (value.envelopeVersion === 1 || value.envelopeVersion === 2)
+    && Number.isInteger(value.iterations)
+    && typeof value.ciphertext === 'string' && value.ciphertext.length > 0 && value.ciphertext.length % 2 === 0
+    && typeof value.mac === 'string' && /^[a-fA-F0-9]{64}$/.test(value.mac)
+    && hex(value.salt, SALT_BYTES)
+    && hex(value.iv, IV_BYTES);
 }
 
 /**
@@ -139,23 +172,30 @@ export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
  */
 export function decryptBackup(envelope: EncryptedBackup, passphrase: string): DecryptResult {
   try {
+    if (!isEncryptedBackup(envelope)) return { ok: false, error: 'That encrypted backup is incomplete or damaged.' };
     const salt = Hex.parse(envelope.salt);
     const iv = Hex.parse(envelope.iv);
-    const iterations = envelope.iterations || DEFAULT_PBKDF2_ITERATIONS;
-    const key = deriveKey(passphrase, salt, iterations);
+    const iterations = envelope.iterations;
+    if (iterations < DEFAULT_PBKDF2_ITERATIONS || iterations > 1_000_000) {
+      return { ok: false, error: 'That encrypted backup uses an unsupported security setting.' };
+    }
+    const keys = envelope.envelopeVersion === 1
+      ? { encryptionKey: deriveKey(passphrase, salt, iterations), authenticationKey: deriveKey(passphrase, salt, iterations) }
+      : deriveKeys(passphrase, salt, iterations);
 
     // Verify authentication tag if present (tamper detection and wrong key check)
-    if (envelope.mac) {
-      const expectedMac = HmacSHA256(envelope.ciphertext, key).toString(Hex);
-      if (envelope.mac !== expectedMac) {
-        return { ok: false, error: 'Wrong passphrase — could not decrypt the backup.' };
-      }
+    const protectedValue = envelope.envelopeVersion === 1
+      ? envelope.ciphertext
+      : `${authenticatedHeader(envelope)}|${envelope.ciphertext}`;
+    const expectedMac = HmacSHA256(protectedValue, keys.authenticationKey).toString(Hex);
+    if (envelope.mac !== expectedMac) {
+      return { ok: false, error: 'Wrong passphrase or damaged backup — could not decrypt the backup.' };
     }
 
     const ciphertext = Hex.parse(envelope.ciphertext);
     const cipherParams = CipherParams.create({ ciphertext });
 
-    const decrypted = AES.decrypt(cipherParams, key, {
+    const decrypted = AES.decrypt(cipherParams, keys.encryptionKey, {
       iv,
       mode: CBC,
       padding: Pkcs7,

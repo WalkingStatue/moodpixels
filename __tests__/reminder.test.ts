@@ -8,6 +8,7 @@ import {
   TIME_KEY,
   format12h,
   isReminderResponse,
+  reminderResponseKey,
   parseTime,
   reconcileReminder,
   serializeTime,
@@ -21,6 +22,8 @@ jest.mock('expo-notifications', () => ({
   cancelScheduledNotificationAsync: jest.fn(async () => undefined),
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   getPermissionsAsync: jest.fn(async () => ({ granted: true })),
+  setNotificationChannelAsync: jest.fn(async () => undefined),
+  AndroidImportance: { DEFAULT: 3 },
 }));
 
 const REMINDER_IDENTIFIER = 'moodpixels-daily-reminder';
@@ -106,6 +109,18 @@ describe('isReminderResponse', () => {
     expect(isReminderResponse(response(undefined))).toBe(false);
     expect(isReminderResponse(response({}))).toBe(false);
     expect(isReminderResponse(response({ type: 'something-else' }))).toBe(false);
+  });
+});
+
+describe('reminderResponseKey', () => {
+  it('changes for separate deliveries of the same scheduled reminder', () => {
+    const response = (date: string) => ({
+      actionIdentifier: 'expo.modules.notifications.actions.DEFAULT',
+      notification: { date, request: { identifier: REMINDER_ID, content: { data: { type: 'daily-reminder' } } } },
+    }) as never;
+    expect(reminderResponseKey(response('2026-09-27T09:00:00Z'))).not.toBe(
+      reminderResponseKey(response('2026-09-28T09:00:00Z')),
+    );
   });
 });
 

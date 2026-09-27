@@ -16,6 +16,7 @@ import { useToast } from '../../../components/Toast';
 import { useThemeColors } from '../../../lib/theme';
 import {
   cancelReminder,
+  ensureReminderChannel,
   format12h,
   loadReminderSettings,
   saveReminderEnabled,
@@ -110,6 +111,7 @@ export default function ReminderScreen() {
       if (next) {
         // `granted` covers the provisional-authorization case that a bare
         // `status === 'granted'` check misses on iOS.
+        await ensureReminderChannel();
         const { granted } = await Notifications.requestPermissionsAsync();
         if (!granted) {
           toast.error('Notifications are turned off for MoodPixels');

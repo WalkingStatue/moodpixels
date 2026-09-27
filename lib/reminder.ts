@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 
 /**
  * The daily reminder: storage, formatting, scheduling, and the launch-time
@@ -22,6 +23,7 @@ export const TIME_KEY = 'moodpixels_reminder_time';
 
 /** Stable identifier, so scheduling replaces rather than stacks. */
 export const REMINDER_ID = 'moodpixels-daily-reminder';
+export const REMINDER_CHANNEL_ID = 'moodpixels-daily-reminders';
 
 export const DEFAULT_HOUR = 21;
 export const DEFAULT_MINUTE = 0;
@@ -105,8 +107,21 @@ const REMINDER_CONTENT = {
   data: { type: 'daily-reminder' as const },
 };
 
+/** Android 13 does not present notification permission until a channel exists. */
+export async function ensureReminderChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(REMINDER_CHANNEL_ID, {
+    name: 'Daily reminders',
+    description: 'MoodPixels daily mood logging reminders',
+    importance: Notifications.AndroidImportance.DEFAULT,
+    vibrationPattern: [0, 150],
+    lightColor: '#C46484',
+  });
+}
+
 /** Replace the scheduled reminder with one at `time`. */
 export async function scheduleReminder(time: ReminderTime): Promise<void> {
+  await ensureReminderChannel();
   await cancelReminder();
   await Notifications.scheduleNotificationAsync({
     identifier: REMINDER_ID,
@@ -115,6 +130,7 @@ export async function scheduleReminder(time: ReminderTime): Promise<void> {
       type: Notifications.SchedulableTriggerInputTypes.DAILY,
       hour: time.hour,
       minute: time.minute,
+      ...(Platform.OS === 'android' ? { channelId: REMINDER_CHANNEL_ID } : {}),
     },
   });
 }
@@ -160,6 +176,8 @@ export async function reconcileReminder(): Promise<ReconcileResult> {
     return { status: 'disabled' };
   }
 
+  await ensureReminderChannel();
+
   const permissions = await Notifications.getPermissionsAsync();
   if (!permissions.granted) {
     await saveReminderEnabled(false);
@@ -179,4 +197,10 @@ export async function reconcileReminder(): Promise<ReconcileResult> {
 export function isReminderResponse(response: Notifications.NotificationResponse | null): boolean {
   const data = response?.notification.request.content.data;
   return !!data && (data as { type?: string }).type === 'daily-reminder';
+}
+
+/** A response identifier must vary by delivery; the scheduled request id does not. */
+export function reminderResponseKey(response: Notifications.NotificationResponse): string {
+  const deliveredAt = String(response.notification.date ?? 'unknown');
+  return `${response.notification.request.identifier}:${response.actionIdentifier}:${deliveredAt}`;
 }
