@@ -177,24 +177,28 @@ export default function DayDetailScreen() {
     }
     try {
       const now = new Date().toISOString();
-      await db
-        .insert(dayEntries)
-        .values({ date, note: trimmedNote, createdAt: now, updatedAt: now })
-        .onConflictDoUpdate({
-          target: dayEntries.date,
-          set: { note: trimmedNote, updatedAt: now },
-        });
+      db.transaction((tx) => {
+        tx
+          .insert(dayEntries)
+          .values({ date, note: trimmedNote, createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({
+            target: dayEntries.date,
+            set: { note: trimmedNote, updatedAt: now },
+          })
+          .run();
 
-      // Selection ORDER is the user's mood priority and drives the grid cell
-      // color, so the rows are rewritten wholesale rather than merged.
-      await db.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date));
-      if (selectedMoods.length > 0) {
-        await db
-          .insert(dayEntryMoods)
-          .values(
-            selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })),
-          );
-      }
+        // Selection ORDER is the user's mood priority and drives the grid cell
+        // color, so the rows are rewritten wholesale rather than merged.
+        tx.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date)).run();
+        if (selectedMoods.length > 0) {
+          tx
+            .insert(dayEntryMoods)
+            .values(
+              selectedMoods.map((moodId, index) => ({ dayEntryDate: date, moodId, loggedOrder: index })),
+            )
+            .run();
+        }
+      });
       isSaving.current = true;
       router.back();
     } catch (e) {
@@ -211,8 +215,10 @@ export default function DayDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await db.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date));
-            await db.delete(dayEntries).where(eq(dayEntries.date, date));
+            db.transaction((tx) => {
+              tx.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date)).run();
+              tx.delete(dayEntries).where(eq(dayEntries.date, date)).run();
+            });
             isSaving.current = true;
             router.back();
           } catch (e) {

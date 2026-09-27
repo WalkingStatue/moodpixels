@@ -29,11 +29,10 @@ MoodPixels uses native modules (SQLite, biometrics, notifications), so it runs i
 
 - **Run on a device (build the dev client):** `npx expo run:android`
 - **Day-to-day:** `npx expo start --dev-client` — JS/UI edits hot-reload over Wi-Fi.
-- **Standalone app (no laptop needed):** `npx expo run:android --variant release`
-- **Signed shareable APK:** Run the **Android APK** GitHub Actions workflow with the `preview` channel. It uses GitHub Actions minutes, not EAS Build quota.
-- **Local preview release:** `npx expo run:android --variant release` — the app is configured to request Android OTA updates from the `preview` channel, so this works when EAS build quota is unavailable.
+- **Run the developer app:** `npx expo run:android` builds `com.walkingstatuesteam.moodpixels.dev`, which can sit beside the production app.
+- **Signed preview/production APK:** Run the **Android APK** GitHub Actions workflow. It is the only supported producer of the production package, so every install is signed by the same release key.
 
-The GitHub Android build needs four repository secrets from the Android upload keystore: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Reuse the existing EAS key so APKs can update the installed EAS-signed app. The workflow keeps its APK artifact for one day to stay within GitHub Free's 500 MB artifact allowance.
+The GitHub Android build needs four repository secrets from the Android upload keystore: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Add `ANDROID_SIGNING_CERT_SHA256` with that key's SHA-256 certificate fingerprint, and the audited `ANDROID_VERSION_CODE_BASE` repository variable. Reuse the existing EAS key so APKs can update the installed EAS-signed app. The workflow verifies the package, version code, signature, and file checksum before Firebase distribution, then attaches the APK and build-identity JSON to the GitHub release.
 
 Preview APK builds also distribute to Firebase App Distribution. Add `FIREBASE_SERVICE_ACCOUNT_BASE64` (a base64-encoded Firebase App Distribution Admin service-account JSON key), `FIREBASE_APP_ID`, and `FIREBASE_TESTER_GROUPS` (for example, `preview-testers`) as repository secrets. The Firebase key is decoded only on the GitHub runner and removed after upload.
 

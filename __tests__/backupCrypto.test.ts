@@ -18,7 +18,7 @@ describe('encryptBackup / decryptBackup', () => {
     const envelope = encryptBackup(SAMPLE_JSON, passphrase);
 
     expect(envelope.encrypted).toBe(true);
-    expect(envelope.envelopeVersion).toBe(1);
+    expect(envelope.envelopeVersion).toBe(2);
     expect(typeof envelope.salt).toBe('string');
     expect(typeof envelope.iv).toBe('string');
     expect(typeof envelope.ciphertext).toBe('string');
@@ -51,6 +51,12 @@ describe('encryptBackup / decryptBackup', () => {
 
     const result = decryptBackup(tampered, 'password');
     expect(result.ok).toBe(false);
+  });
+
+  it('rejects a modified authenticated header', () => {
+    const envelope = encryptBackup(SAMPLE_JSON, 'password');
+    const tampered: EncryptedBackup = { ...envelope, iv: '00' + envelope.iv.slice(2) };
+    expect(decryptBackup(tampered, 'password').ok).toBe(false);
   });
 
   it('uses different salt and IV for each call (not deterministic)', () => {

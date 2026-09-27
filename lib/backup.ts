@@ -67,6 +67,11 @@ export type Backup = {
  */
 export const BACKUP_VERSION = 4;
 
+/** Limits prevent a malformed import from exhausting memory on a phone. */
+export const MAX_BACKUP_ROWS = 10_000;
+export const MAX_NOTE_LENGTH = 20_000;
+export const MAX_MOOD_LABEL_LENGTH = 120;
+
 export type ParseResult =
   | { ok: true; backup: Backup; stats: BackupStats }
   | { ok: false; error: string };
@@ -76,6 +81,23 @@ export type BackupStats = {
   entries: number;
   entryMoods: number;
 };
+
+/** A non-mutating restore summary shown before any journal row is written. */
+export type RestorePreview = {
+  newDates: string[];
+  conflictingDates: string[];
+  incomingMoodCount: number;
+};
+
+export function previewRestore(backup: Backup, existingDates: Iterable<string>): RestorePreview {
+  const existing = new Set(existingDates);
+  const newDates: string[] = [];
+  const conflictingDates: string[] = [];
+  for (const entry of backup.entries) {
+    (existing.has(entry.date) ? conflictingDates : newDates).push(entry.date);
+  }
+  return { newDates, conflictingDates, incomingMoodCount: backup.moods.length };
+}
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -124,7 +146,7 @@ export function buildBackup(data: {
 /** Filename for an export, dated so successive backups don't overwrite. */
 export function backupFileName(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-${String(now.getMilliseconds()).padStart(3, '0')}`;
   return `moodpixels-backup-${stamp}.json`;
 }
 
@@ -156,6 +178,9 @@ export function parseBackup(raw: unknown): ParseResult {
   if (!Array.isArray(moods) || !Array.isArray(entries) || !Array.isArray(entryMoods)) {
     return { ok: false, error: 'That backup is missing its moods or entries.' };
   }
+  if (moods.length > MAX_BACKUP_ROWS || entries.length > MAX_BACKUP_ROWS || entryMoods.length > MAX_BACKUP_ROWS * 4) {
+    return { ok: false, error: 'That backup is too large to restore safely.' };
+  }
 
   // ── Moods ──────────────────────────────────────────────────────────────
   const cleanMoods: BackupMood[] = [];
@@ -164,7 +189,7 @@ export function parseBackup(raw: unknown): ParseResult {
   for (const [i, row] of moods.entries()) {
     if (!isRecord(row)) return { ok: false, error: `Mood ${i + 1} is not readable.` };
     if (!isNonEmptyString(row.id)) return { ok: false, error: `Mood ${i + 1} has no id.` };
-    if (!isNonEmptyString(row.label)) return { ok: false, error: `Mood ${i + 1} has no name.` };
+    if (!isNonEmptyString(row.label) || row.label.length > MAX_MOOD_LABEL_LENGTH) return { ok: false, error: `Mood ${i + 1} has no name.` };
     if (typeof row.colorHex !== 'string' || !/^#[0-9a-f]{6}$/i.test(row.colorHex)) {
       return { ok: false, error: `Mood “${row.label}” has an invalid color.` };
     }
@@ -214,6 +239,9 @@ export function parseBackup(raw: unknown): ParseResult {
       return { ok: false, error: `Entry ${i + 1} has an invalid date (${String(row.date)}).` };
     }
     if (entryDates.has(row.date)) return { ok: false, error: `${row.date} appears twice.` };
+    if (typeof row.note === 'string' && row.note.length > MAX_NOTE_LENGTH) {
+      return { ok: false, error: `Entry ${i + 1} has a note that is too large.` };
+    }
 
     entryDates.add(row.date);
     const timestamp = new Date().toISOString();

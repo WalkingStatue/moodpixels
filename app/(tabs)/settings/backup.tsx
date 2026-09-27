@@ -1,4 +1,4 @@
-import { View, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable } from 'react-native';
+import { View, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
@@ -15,7 +15,7 @@ import { useThemeColors } from '../../../lib/theme';
 import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
-import { buildBackup, backupFileName, parseBackup } from '../../../lib/backup';
+import { buildBackup, backupFileName, parseBackup, previewRestore } from '../../../lib/backup';
 import {
   encryptBackup,
   decryptBackup,
@@ -75,7 +75,6 @@ export default function BackupScreen() {
       // Dated filename so successive exports sit side by side in the user's
       // file manager instead of silently replacing one another.
       const file = new File(Paths.document, backupFileName());
-      if (file.exists) file.delete();
       file.create();
 
       const rawJson = JSON.stringify(backup, null, 2);
@@ -125,35 +124,56 @@ export default function BackupScreen() {
       return;
     }
     const { backup, stats } = parsed;
+    const existingDates = new Set(
+      (await db.select({ date: dayEntries.date }).from(dayEntries)).map((entry) => entry.date),
+    );
+    const preview = previewRestore(backup, existingDates);
+    const newEntries = backup.entries.filter((entry) => !existingDates.has(entry.date));
+    const skippedDates = new Set(preview.conflictingDates);
+    const newEntryMoods = backup.entryMoods.filter((entryMood) => !skippedDates.has(entryMood.dayEntryDate));
 
-    await db.transaction(async (tx) => {
+    if (skippedDates.size > 0) {
+      const confirmed = await new Promise<boolean>((resolve) => {
+        Alert.alert(
+          'Review restore',
+          `${preview.newDates.length} new days will be imported. ${skippedDates.size} existing day${skippedDates.size === 1 ? '' : 's'} will be kept unchanged.`,
+          [
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
+            { text: 'Import new days', onPress: () => resolve(true) },
+          ],
+        );
+      });
+      if (!confirmed) return;
+    }
+
+    db.transaction((tx) => {
       // Moods first: day_entry_moods.mood_id is a foreign key to them, and
       // foreign keys are now enforced (see db/db.ts).
       for (const mood of backup.moods) {
-        await tx
+        tx
           .insert(moodDefinitions)
           .values(mood)
-          .onConflictDoUpdate({ target: moodDefinitions.id, set: mood });
+          .onConflictDoNothing()
+          .run();
       }
-      for (const entry of backup.entries) {
-        await tx
+      for (const entry of newEntries) {
+        tx
           .insert(dayEntries)
           .values(entry)
-          .onConflictDoUpdate({ target: dayEntries.date, set: entry });
+          .onConflictDoNothing()
+          .run();
       }
-      for (const em of backup.entryMoods) {
-        await tx
+      for (const em of newEntryMoods) {
+        tx
           .insert(dayEntryMoods)
           .values(em)
-          .onConflictDoUpdate({
-            target: [dayEntryMoods.dayEntryDate, dayEntryMoods.moodId],
-            set: { loggedOrder: em.loggedOrder },
-          });
+          .onConflictDoNothing()
+          .run();
       }
     });
 
     toast.success(
-      `Imported ${stats.entries} ${stats.entries === 1 ? 'day' : 'days'} and ${stats.moods} moods`,
+      `Imported ${newEntries.length} ${newEntries.length === 1 ? 'day' : 'days'} and ${stats.moods} moods`,
     );
   };
 
@@ -169,6 +189,10 @@ export default function BackupScreen() {
 
       setImporting(true);
       const text = await new File(result.assets[0].uri).text();
+      if (text.length > 5 * 1024 * 1024) {
+        toast.error('That backup is too large to import safely');
+        return;
+      }
 
       let raw: unknown;
       try {
@@ -286,8 +310,8 @@ export default function BackupScreen() {
             onPress={importData}
           />
           <AppText variant="caption" color="text-textFaint" className="mt-3">
-            Importing merges into what is already here: days and moods with the same id are updated,
-            everything else is added. A file that is damaged or incomplete is rejected whole — a
+            Importing previews existing days first. New days and moods are added; existing days stay
+            unchanged unless you restore them separately. A file that is damaged or incomplete is rejected whole — a
             failed import never leaves half your data behind.
           </AppText>
           <AppText variant="caption" color="text-textFaint" className="mt-2">
