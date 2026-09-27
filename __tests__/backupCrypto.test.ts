@@ -46,7 +46,7 @@ describe('encryptBackup / decryptBackup', () => {
     // Flip a byte in the ciphertext.
     const tampered: EncryptedBackup = {
       ...envelope,
-      ciphertext: 'ff' + envelope.ciphertext.slice(2),
+      ciphertext: `${envelope.ciphertext.startsWith('00') ? 'ff' : '00'}${envelope.ciphertext.slice(2)}`,
     };
 
     const result = decryptBackup(tampered, 'password');
