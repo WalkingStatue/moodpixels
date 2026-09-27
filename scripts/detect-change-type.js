@@ -53,6 +53,14 @@ if (tags.length >= 2) {
 
 console.log(`Detecting changes: ${baseRef} → ${headRef}`);
 
+// A classifier without a trustworthy comparison point must never approve an
+// OTA. This also catches shallow/manual runs before they can mislead a release.
+if (!baseRef || !headRef) {
+  console.log('Unable to determine a complete release diff; requiring a native build.');
+  writeOutput(true, ['Could not determine release diff range']);
+  process.exit(0);
+}
+
 // ── Get changed files ─────────────────────────────────────────────────
 const changedFilesStr = git(`git diff --name-only ${baseRef} ${headRef}`);
 if (!changedFilesStr) {
@@ -66,7 +74,12 @@ const changedFiles = changedFilesStr.split('\n').filter(Boolean);
 const ALWAYS_IGNORE = new Set(['CHANGELOG.md']);
 
 // ── Native-affecting app.json keys ────────────────────────────────────
-const NATIVE_APP_JSON_KEYS = ['plugins', 'ios', 'android', 'runtimeVersion', 'updates'];
+const NATIVE_APP_JSON_KEYS = [
+  'name', 'slug', 'orientation', 'icon', 'scheme', 'userInterfaceStyle',
+  'plugins', 'ios', 'android', 'runtimeVersion', 'updates', 'assetBundlePatterns',
+];
+
+const NATIVE_ASSET_RE = /^(assets\/images\/(?:icon|icon-dark|splash-icon|android-icon-)|assets\/fonts\/)/;
 
 let isNative = false;
 const nativeReasons = [];
@@ -81,7 +94,23 @@ for (const file of changedFiles) {
     continue;
   }
 
-  // 2. app.json — only native if specific keys changed (not just version bump)
+  // 2. Dynamic app config can change generated Android manifest values, including
+  // the EAS Update channel embedded in GitHub-built APKs.
+  if (file === 'app.config.js' || file === 'app.config.ts') {
+    isNative = true;
+    nativeReasons.push(`Native app configuration: ${file}`);
+    continue;
+  }
+
+  if (file === '.github/workflows/android-build.yml' ||
+      file === 'scripts/android-ci.init.gradle' ||
+      file === 'scripts/configure-android-signing.js') {
+    isNative = true;
+    nativeReasons.push(`Android build configuration: ${file}`);
+    continue;
+  }
+
+  // 3. app.json — only native if specific keys changed (not just version bump)
   if (file === 'app.json') {
     const nativeKeyChanges = checkAppJsonNativeChanges(baseRef, headRef);
     if (nativeKeyChanges.length > 0) {
@@ -91,7 +120,7 @@ for (const file of changedFiles) {
     continue;
   }
 
-  // 3. package.json — check if dependencies (not just version) changed
+  // 4. package.json — check if dependencies (not just version) changed
   if (file === 'package.json') {
     const depChanges = checkPackageJsonDependencyChanges(baseRef, headRef);
     if (depChanges.length > 0) {
@@ -101,8 +130,20 @@ for (const file of changedFiles) {
     continue;
   }
 
-  // 4. Lock files — skip (we check the actual package.json deps above)
+  // 5. Referenced app icons, splash images, and bundled fonts are compiled
+  // into the native app. Treat unknown assets as OTA-safe, but never these.
+  if (NATIVE_ASSET_RE.test(file)) {
+    isNative = true;
+    nativeReasons.push(`Native app asset: ${file}`);
+    continue;
+  }
+
+  // 6. A lockfile-only change has no reliable native-code classification in
+  // CI (node_modules may not match the two release refs). Fail closed: a
+  // binary is safer than delivering a potentially incompatible OTA.
   if (file === 'package-lock.json' || file === 'yarn.lock' || file === 'pnpm-lock.yaml') {
+    isNative = true;
+    nativeReasons.push(`Dependency lockfile changed: ${file}`);
     continue;
   }
 }
@@ -197,10 +238,14 @@ function checkPackageJsonDependencyChanges(base, head) {
 
     if (changedDeps.length === 0) return reasons;
 
-    // For each changed dep, check if it has native code
+    // For each changed dep, check if it has native code. If the dependency is
+    // absent from node_modules, fail closed rather than declaring an OTA safe.
     for (const dep of changedDeps) {
-      if (hasNativeCode(dep)) {
-        reasons.push(`Dependency with native code changed: ${dep}`);
+      const nativeStatus = hasNativeCode(dep);
+      if (nativeStatus !== false) {
+        reasons.push(nativeStatus === true
+          ? `Dependency with native code changed: ${dep}`
+          : `Could not classify dependency safely: ${dep}`);
       }
     }
   } catch (e) {
@@ -218,10 +263,9 @@ function hasNativeCode(packageName) {
   try {
     const androidExists = fs.existsSync(path.join(pkgPath, 'android'));
     const iosExists = fs.existsSync(path.join(pkgPath, 'ios'));
+    if (!fs.existsSync(pkgPath)) return 'unknown';
     return androidExists || iosExists;
   } catch {
-    // If we can't check (package not installed), be conservative
-    // but don't flag it — the lock file diff alone isn't enough
-    return false;
+    return 'unknown';
   }
 }

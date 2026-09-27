@@ -2,7 +2,10 @@
 module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
-  darkMode: "media",
+  // `class`, not `media`: NativeWind's own colour-scheme state drives the
+  // `dark:` variant, which is what lets Settings pin light or dark instead of
+  // being at the mercy of `prefers-color-scheme`. See lib/appearance.ts.
+  darkMode: "class",
   theme: {
     extend: {
       colors: {

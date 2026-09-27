@@ -1,0 +1,152 @@
+# [0.2.0-preview.16](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.15...v0.2.0-preview.16) (2026-09-27)
+
+
+### Features
+
+* add MoodPixels public site ([350cb7b](https://github.com/WalkingStatue/moodpixels/commit/350cb7bff44df509f341a41df8c4ee3ad23eb054))
+
+# [0.2.0-preview.15](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.14...v0.2.0-preview.15) (2026-09-27)
+
+
+### Bug Fixes
+
+* fail closed for uncertain OTA classification ([a6f0a59](https://github.com/WalkingStatue/moodpixels/commit/a6f0a59818513788604d77232d275268d8df6b20))
+
+
+### Features
+
+* add privacy support details ([b0b4b91](https://github.com/WalkingStatue/moodpixels/commit/b0b4b91c7683525c59251128a23561d5d032a4ef))
+* harden Android releases and journal recovery ([077c9ff](https://github.com/WalkingStatue/moodpixels/commit/077c9ffe0192e47c1a31b9df7847b229869ce5b3))
+
+# [0.2.0-preview.14](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.13...v0.2.0-preview.14) (2026-09-24)
+
+
+### Bug Fixes
+
+* build APK from the versioned release commit ([8e8c0cc](https://github.com/WalkingStatue/moodpixels/commit/8e8c0cca168243fc5f25b25e1fe511dd84b331af))
+* harden Android lint archives and build diagnostics ([ec0677a](https://github.com/WalkingStatue/moodpixels/commit/ec0677a0158b0bf59686e6be3a028843157d7659))
+
+# [0.2.0-preview.13](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.12...v0.2.0-preview.13) (2026-09-24)
+
+
+### Bug Fixes
+
+* bound Android CI Gradle memory usage ([e454454](https://github.com/WalkingStatue/moodpixels/commit/e4544540ca0f2211194c784e276e76650a1e76bf))
+
+# [0.2.0-preview.12](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.11...v0.2.0-preview.12) (2026-09-24)
+
+
+### Bug Fixes
+
+* share Android signing path with Gradle ([9f1a88d](https://github.com/WalkingStatue/moodpixels/commit/9f1a88ddf5a28278a3f9320b3550f3d9651f5f40))
+
+# [0.2.0-preview.11](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.10...v0.2.0-preview.11) (2026-09-24)
+
+
+### Bug Fixes
+
+* generate Android project before Gradle caching ([b08d986](https://github.com/WalkingStatue/moodpixels/commit/b08d98633047fa227957ba0e05d82fd5aafc97b3))
+
+# [0.2.0-preview.10](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.9...v0.2.0-preview.10) (2026-09-24)
+
+
+### Bug Fixes
+
+* align native build and update channels ([f5c3f5c](https://github.com/WalkingStatue/moodpixels/commit/f5c3f5c043be4159c6dd1ed1fadaa7f45485d05f))
+
+# [0.2.0-preview.9](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.8...v0.2.0-preview.9) (2026-09-24)
+
+
+### Bug Fixes
+
+* grant workflow token actions read for sync checks ([078d33f](https://github.com/WalkingStatue/moodpixels/commit/078d33f6651812a093bd8355d15eb863c44511cd))
+* read release sync checks with workflow token ([b23b2a4](https://github.com/WalkingStatue/moodpixels/commit/b23b2a428b21737a76970e975dc748c702e8b73f))
+
+# [0.2.0-preview.8](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.7...v0.2.0-preview.8) (2026-09-21)
+
+
+### Bug Fixes
+
+* wait for release sync ci to start ([c231fc8](https://github.com/WalkingStatue/moodpixels/commit/c231fc8c1d9e82bd09e4335af3389252f591ebe5))
+
+# [0.2.0-preview.7](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.6...v0.2.0-preview.7) (2026-09-15)
+
+
+### Bug Fixes
+
+* automate release back-sync after ci ([3bc5c50](https://github.com/WalkingStatue/moodpixels/commit/3bc5c509c73765487c8db4f1dbce8083cdd16d3e))
+
+# [0.2.0-preview.6](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.5...v0.2.0-preview.6) (2026-09-15)
+
+
+### Features
+
+* distribute preview apks with firebase ([dd7bc3f](https://github.com/WalkingStatue/moodpixels/commit/dd7bc3fd76e593980c94780d0ad9fa9f2a26bf9e))
+
+# [0.2.0-preview.5](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.4...v0.2.0-preview.5) (2026-09-15)
+
+
+### Bug Fixes
+
+* avoid interpolating build channel inputs ([b551c3b](https://github.com/WalkingStatue/moodpixels/commit/b551c3bfe26a9082a30102f0fda83a5e4a1940a7))
+* harden android build dependency setup ([e6c30f6](https://github.com/WalkingStatue/moodpixels/commit/e6c30f62b88db8d436e39b70e3155fd4bd9d3cd5))
+
+
+### Features
+
+* build android releases on github actions ([ffa0af8](https://github.com/WalkingStatue/moodpixels/commit/ffa0af86bb608d5e4a2e65fdbbfd9ba64f901a4d))
+
+# [0.2.0-preview.4](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.3...v0.2.0-preview.4) (2026-09-05)
+
+
+### Features
+
+* auto back-merge release commits to dev in release workflow ([9dcbb38](https://github.com/WalkingStatue/moodpixels/commit/9dcbb382de9e1b1c65e487d00ee1f7b47c40bd9a))
+
+# [0.2.0-preview.3](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.2...v0.2.0-preview.3) (2026-09-05)
+
+
+### Bug Fixes
+
+* omit on trigger in build-dev.yml for EAS manual workflow ([fdc2801](https://github.com/WalkingStatue/moodpixels/commit/fdc2801870572b8984b4c986b61a55fcfb920c86))
+
+# [0.2.0-preview.2](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.1...v0.2.0-preview.2) (2026-09-05)
+
+
+### Bug Fixes
+
+* prevent discard confirmation when saving or clearing day entry ([1515030](https://github.com/WalkingStatue/moodpixels/commit/1515030f65a9f183909817741a9ef74876b355b7))
+
+
+### Features
+
+* update app branding with custom light and dark icons ([d0ae790](https://github.com/WalkingStatue/moodpixels/commit/d0ae790a15ed69f4a7fdd99a38433ba50b4bf864))
+
+# [0.2.0-preview.1](https://github.com/WalkingStatue/moodpixels/compare/v0.1.0...v0.2.0-preview.1) (2026-09-05)
+
+
+### Bug Fixes
+
+* add HMAC-SHA256 authentication tag to encrypted backup envelope ([023677d](https://github.com/WalkingStatue/moodpixels/commit/023677dacaecb1f43eda3a2d5bf4dc0dd379f48b))
+* drop vestigial overflow-hidden from grouped setting cards ([76c006d](https://github.com/WalkingStatue/moodpixels/commit/76c006ddabfcaa18f70f5fbbc263024444fe4991))
+* give the theme one authoritative colour scheme ([d659c82](https://github.com/WalkingStatue/moodpixels/commit/d659c82cc25732a156846500bfea5c6fe57e6911))
+* keep the daily reminder honest and make its tap land somewhere ([15fea12](https://github.com/WalkingStatue/moodpixels/commit/15fea129a1b88440ed14f29759bfe024cc1159c5))
+* make future grid cells inert ([ca787d5](https://github.com/WalkingStatue/moodpixels/commit/ca787d5cfa168c75db82a76abb5c48b0eebdc44a))
+* re-resolve theme tokens when switching dark to light ([c3cac07](https://github.com/WalkingStatue/moodpixels/commit/c3cac071165c2fc1cd1875e9cab510dfa181a267))
+* reject malformed backups instead of importing them ([789e9f5](https://github.com/WalkingStatue/moodpixels/commit/789e9f56cac093b111072990a8db078bd0a2cbba))
+* stop the app lock prompting on flows the app itself started ([27ec0b4](https://github.com/WalkingStatue/moodpixels/commit/27ec0b42a89bbeb528e901f5b6a7d8214b29b5d5))
+* stop the seed reverting the user's edits to built-in moods ([a01a9bc](https://github.com/WalkingStatue/moodpixels/commit/a01a9bcaae32a3efac1d0ccad893009936b49085))
+* use the class-based media-library API for saving ([ec4ce55](https://github.com/WalkingStatue/moodpixels/commit/ec4ce5507906be3ba100fffdebe6d290ee4a09db))
+* use the fingerprint runtime policy so OTA updates can be delivered ([967e574](https://github.com/WalkingStatue/moodpixels/commit/967e5740c307bc84dc25a09590b86d232258ee23))
+
+
+### Features
+
+* add appearance and calendar preferences, and an editable name ([ae74f97](https://github.com/WalkingStatue/moodpixels/commit/ae74f9729534c9e9e4be8b0964b277886dfb3994))
+* derive the app's accent from the chosen profile face ([79ab256](https://github.com/WalkingStatue/moodpixels/commit/79ab256bc8766455522cdc262bda012816468ba0))
+* give the shared image a caption and let it be saved ([138ed1d](https://github.com/WalkingStatue/moodpixels/commit/138ed1d4bdbd225515dc1bb7c92d189f1d8619cb))
+* let the profile face be chosen, not just the name ([2e3521a](https://github.com/WalkingStatue/moodpixels/commit/2e3521ab8112b57aa87e5905ba4c5b43f6933962))
+* make notes searchable, and carry valence through backups ([7f83a58](https://github.com/WalkingStatue/moodpixels/commit/7f83a58b7cc95eb354260497d6148afcda7cf651))
+* make the day sheet usable without scrolling, and its order visible ([6a8e172](https://github.com/WalkingStatue/moodpixels/commit/6a8e172ce8b31c8c27687aed0c456d000bbac9ba))
+* score moods by valence and build the insights on top of it ([827b3ee](https://github.com/WalkingStatue/moodpixels/commit/827b3ee44059b4f3a46e8b35ba8bcb8a6c63c407))
+* support encrypted backups and resolve remaining backlog items ([56eb827](https://github.com/WalkingStatue/moodpixels/commit/56eb827fceebafba222fbcde6d58ac2c5066a32a))

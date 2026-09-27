@@ -1,11 +1,10 @@
 import "react-native-get-random-values";
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useAppMigrations } from '../db/migrations';
 import { View, AppState } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'nativewind';
 import {
   useFonts,
   Inter_400Regular,
@@ -19,12 +18,18 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
+import { sweepOrphanRows } from '../lib/dbHealth';
+import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
+import { isReminderResponse, reconcileReminder, reminderResponseKey } from '../lib/reminder';
+import { todayStr } from '../lib/streaks';
 import { ToastProvider } from '../components/Toast';
+import { AppearanceProvider, ThemeVarsRoot, useAppearance } from '../components/AppearanceProvider';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { AppText } from '../components/AppText';
 import { LoadingState } from '../components/LoadingState';
 import { Button } from '../components/Button';
 import { IconSymbol } from '../components/IconSymbol';
-import { useThemeColors } from '../lib/theme';
+import { useThemeColors, useResolvedScheme } from '../lib/theme';
 import '../global/global.css';
 
 SplashScreen.preventAutoHideAsync();
@@ -42,18 +47,44 @@ Notifications.setNotificationHandler({
 export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      {/*
+        Outside every provider: a boundary inside them cannot catch an error
+        thrown by one, which is exactly the case that white-screens the app.
+      */}
+      <ErrorBoundary>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <ToastProvider>
-          <RootContent />
-        </ToastProvider>
+        {/*
+          AppearanceProvider sits above everything that reads theme colours —
+          Toast, the tab bar, every screen — because it is what decides whether
+          the dark tokens apply at all.
+        */}
+        <AppearanceProvider>
+          {/*
+            ThemeVarsRoot is ABOVE ToastProvider on purpose: the toast renders
+            as a sibling of the screens, so tokens scoped further down would
+            never reach it.
+          */}
+          <ThemeVarsRoot>
+            <ToastProvider>
+              <RootContent />
+            </ToastProvider>
+          </ThemeVarsRoot>
+        </AppearanceProvider>
       </SafeAreaProvider>
+      </ErrorBoundary>
     </GestureHandlerRootView>
   );
 }
 
 function RootContent() {
   const { success, error } = useAppMigrations();
-  const { colorScheme } = useColorScheme();
+  const router = useRouter();
+  // Same authoritative scheme the tokens use, so the status-bar icons cannot
+  // end up inverted against the background they sit on.
+  const colorScheme = useResolvedScheme();
+  // `ready` below waits on appearanceReady: applying a pinned dark theme after
+  // first paint is what makes a dark-mode install flash light on cold start.
+  const { ready: appearanceReady } = useAppearance();
   const colors = useThemeColors();
   const [fontsLoaded] = useFonts({
     Inter_400Regular,
@@ -64,11 +95,28 @@ function RootContent() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
   const appState = useRef(AppState.currentState);
+  /**
+   * When the app last went to BACKGROUND, or null if it hasn't.
+   *
+   * Tracked separately from `appState` because `inactive` is not leaving: iOS
+   * reports it for the app-switcher preview and for an incoming-call banner,
+   * and the biometric prompt itself can pass through it. Only a real background
+   * starts the grace window.
+   */
+  const backgroundedAt = useRef<number | null>(null);
+  /** Guards against a second prompt while one is already on screen. */
+  const authInFlight = useRef(false);
 
   const authenticate = async (promptMessage: string) => {
-    const result = await LocalAuthentication.authenticateAsync({ promptMessage });
-    setIsAuthenticated(result.success);
-    return result.success;
+    if (authInFlight.current) return false;
+    authInFlight.current = true;
+    try {
+      const result = await LocalAuthentication.authenticateAsync({ promptMessage });
+      setIsAuthenticated(result.success);
+      return result.success;
+    } finally {
+      authInFlight.current = false;
+    }
   };
 
   useEffect(() => {
@@ -80,7 +128,27 @@ function RootContent() {
         console.error('Failed to seed db', e);
       }
 
-      const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
+      // B2 follow-up: installs predating PRAGMA foreign_keys = ON may hold
+      // orphan day_entry_moods rows whose mood_id doesn't resolve. They cause
+      // days to silently vanish from the grid. Safe to delete unconditionally.
+      try {
+        const removed = sweepOrphanRows();
+        if (removed > 0) console.warn(`Removed ${removed} orphan day_entry_moods row(s)`);
+      } catch (e) {
+        console.error('Failed to sweep orphan rows', e);
+      }
+
+      // The stored reminder flag is a statement of intent; the OS holds the
+      // truth, and the two drift (reboot, force-stop, permission revoked in
+      // system settings). Reconciling here is what stops the settings screen
+      // promising a 9pm nudge that will never arrive.
+      try {
+        await reconcileReminder();
+      } catch (e) {
+        console.error('Failed to reconcile the daily reminder', e);
+      }
+
+      const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
       if (lockVal === 'true') {
         await authenticate('Authenticate to access MoodPixels');
       } else {
@@ -93,19 +161,56 @@ function RootContent() {
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', async (nextAppState) => {
-      if (appState.current.match(/inactive|background/) && nextAppState === 'active') {
-        const lockVal = await AsyncStorage.getItem('moodpixels_app_lock');
-        if (lockVal === 'true') {
-          setIsAuthenticated(false);
-          await authenticate('Authenticate to resume MoodPixels');
-        }
-      }
+      const previous = appState.current;
       appState.current = nextAppState;
+
+      if (nextAppState === 'background') {
+        backgroundedAt.current = Date.now();
+        return;
+      }
+      if (nextAppState !== 'active' || previous === 'active') return;
+
+      const decision = relockDecision({ backgroundedAt: backgroundedAt.current });
+      backgroundedAt.current = null;
+      if (decision !== 'relock') return;
+
+      const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
+      if (lockVal !== 'true') return;
+
+      setIsAuthenticated(false);
+      await authenticate('Authenticate to resume MoodPixels');
     });
     return () => subscription.remove();
   }, []);
 
-  const ready = success && authChecked && fontsLoaded;
+  const ready = success && authChecked && fontsLoaded && appearanceReady;
+
+  /*
+   * B5: a reminder tap lands on today's entry sheet, which is the whole point
+   * of the nudge. `useLastNotificationResponse` covers both a cold start (the
+   * app was launched by the tap) and a warm one, so no separate listener and
+   * no getLastNotificationResponseAsync race.
+   *
+   * The date is read HERE rather than stored in the notification's data: the
+   * trigger repeats daily, so a date captured at scheduling time would be
+   * stale from the second firing onwards.
+   *
+   * Gated on `ready` and `isAuthenticated` so a tap cannot navigate past the
+   * lock screen or race the router's first mount.
+   */
+  const lastResponse = Notifications.useLastNotificationResponse();
+  const handledResponse = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!ready || !isAuthenticated || !lastResponse) return;
+    if (!isReminderResponse(lastResponse)) return;
+
+    const responseKey = reminderResponseKey(lastResponse);
+    if (handledResponse.current === responseKey) return;
+    handledResponse.current = responseKey;
+
+    router.push(`/day/${todayStr()}`);
+  }, [ready, isAuthenticated, lastResponse, router]);
 
   useEffect(() => {
     if (ready || error) SplashScreen.hideAsync();
@@ -132,10 +237,10 @@ function RootContent() {
 
   if (!ready) {
     return (
-      <>
+      <View className="flex-1 bg-background">
         {statusBar}
         <LoadingState />
-      </>
+      </View>
     );
   }
 
@@ -167,6 +272,7 @@ function RootContent() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="notes" options={{ presentation: 'modal' }} />
       </Stack>
     </View>
   );

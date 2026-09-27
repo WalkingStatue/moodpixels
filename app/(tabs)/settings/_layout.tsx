@@ -12,6 +12,7 @@ export default function SettingsLayout() {
       <Stack.Screen name="reminder" />
       <Stack.Screen name="backup" />
       <Stack.Screen name="app-lock" />
+      <Stack.Screen name="privacy" />
     </Stack>
   );
 }

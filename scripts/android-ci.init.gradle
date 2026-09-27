@@ -1,0 +1,12 @@
+import org.gradle.api.tasks.bundling.Zip
+
+// Native dependencies include unstripped libraries for every ABI in the local
+// lint AAR. Allow these intermediate archives to exceed classic ZIP limits.
+// This does not change the APK format or disable Android lint.
+gradle.beforeProject { project ->
+    project.tasks.withType(Zip).configureEach { archive ->
+        if (archive.name.endsWith('LocalLintAar')) {
+            archive.zip64 = true
+        }
+    }
+}

@@ -9,16 +9,38 @@ export function hexToRgb(hex: string): [number, number, number] {
   return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
-/**
- * Pick a readable text color (#18181B near-black or #FFFFFF white) to render
- * ON TOP of an arbitrary background color, using WCAG relative luminance.
- * Fixes unreadable white labels on light mood colors (e.g. yellow, cyan).
- */
-export function getReadableTextColor(backgroundHex: string): '#18181B' | '#FFFFFF' {
-  const [r, g, b] = hexToRgb(backgroundHex).map((c) => c / 255);
+/** WCAG relative luminance of a hex color (0 = black, 1 = white). */
+export function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((c) => c / 255);
   const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
-  const luminance = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-  return luminance > 0.5 ? '#18181B' : '#FFFFFF';
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * WCAG contrast ratio between two colors, from 1 (identical) to 21
+ * (black on white). 4.5 is the AA threshold for body text, 3 for large text
+ * and for UI component boundaries.
+ */
+export function contrastRatio(a: string, b: string): number {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  const [light, dark] = la > lb ? [la, lb] : [lb, la];
+  return (light + 0.05) / (dark + 0.05);
+}
+
+export const NEAR_BLACK = '#18181B';
+export const NEAR_WHITE = '#FFFFFF';
+
+/**
+ * Pick whichever of near-black / white ACTUALLY contrasts more against `hex`.
+ *
+ * Uses the true luminance crossover (~0.179) rather than an arbitrary 0.5
+ * threshold. Contrast against white is `1.05 / (L + 0.05)` and against black
+ * `(L + 0.05) / 0.05`, equal when `L ≈ 0.179`. On a mid-tone accent this is
+ * the difference between a 1.9:1 label and a 5.9:1 one.
+ */
+export function preferredTextOn(hex: string): typeof NEAR_BLACK | typeof NEAR_WHITE {
+  return contrastRatio(hex, NEAR_BLACK) >= contrastRatio(hex, NEAR_WHITE) ? NEAR_BLACK : NEAR_WHITE;
 }
 
 // ─── HSL helpers (used by MoodFace) ─────────────────────────────────────────

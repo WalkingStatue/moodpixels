@@ -2,17 +2,20 @@
   "expo": {
     "name": "MoodPixels",
     "slug": "mood-pixels",
-    "version": "0.1.0",
+    "version": "0.2.0-preview.16",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "moodpixels",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": {
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/icon-dark.png"
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F9EDF2",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -29,17 +32,30 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
+          "backgroundColor": "#FFF5EE",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "dark": {
+            "backgroundColor": "#291D36",
+            "image": "./assets/images/splash-icon.png"
+          },
+          "imageWidth": 140
         }
       ],
       "expo-sqlite",
+      "expo-notifications",
       "expo-sharing",
-      "expo-image"
+      "expo-image",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "MoodPixels saves your mood grid to your photos.",
+          "savePhotosPermission": "MoodPixels saves your mood grid to your photos.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ]
     ],
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/666cdceb-926b-4f4b-b0c1-85e8a3625132"

@@ -1,8 +1,8 @@
 import { View } from 'react-native';
-import { useColorScheme } from 'nativewind';
+
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
-import { useThemeColors } from '../lib/theme';
+import { useResolvedScheme, useThemeColors } from '../lib/theme';
 
 type Props<T extends string> = {
   options: readonly { value: T; label: string }[];
@@ -19,7 +19,7 @@ type Props<T extends string> = {
  */
 export function Segmented<T extends string>({ options, value, onChange, className = '' }: Props<T>) {
   const colors = useThemeColors();
-  const { colorScheme } = useColorScheme();
+  const colorScheme = useResolvedScheme();
 
   return (
     <View className={`flex-row bg-surfaceAlt rounded-full p-1.5 ${className}`}>

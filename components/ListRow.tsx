@@ -14,6 +14,15 @@ type Props = {
   destructive?: boolean;
   /** Omit the bottom divider (use on the last row of a grouped Card). */
   last?: boolean;
+  /**
+   * Forwarded to the row's root view.
+   *
+   * Also the hook into react-native-css-interop's own debugging: a `testID`
+   * beginning with `debugClassName` makes it log this element's fully resolved
+   * props, CSS variables and containers to the console. See
+   * render-component.js.
+   */
+  testID?: string;
 };
 
 /** Settings row: tinted round icon tile, label + sublabel, trailing + chevron. */
@@ -26,11 +35,15 @@ export function ListRow({
   onPress,
   destructive = false,
   last = false,
+  testID,
 }: Props) {
   const colors = useThemeColors();
 
   const content = (
-    <View className={`flex-row items-center px-4 py-3.5 ${last ? '' : 'border-b border-border'}`}>
+    <View
+      testID={testID}
+      className={`flex-row items-center px-4 py-3.5 ${last ? '' : 'border-b border-border'}`}
+    >
       {icon ? (
         <View
           className={`w-10 h-10 rounded-full items-center justify-center mr-3.5 ${

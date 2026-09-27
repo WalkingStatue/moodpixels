@@ -47,3 +47,15 @@ example
 
 # CI artifacts
 .release-version
+
+# Downloaded Android signing credentials (stored as GitHub Actions secrets).
+keystore/
+credentials.json
+credentials/
+@walkingstatues-team__mood-pixels-keystore-backup/
+
+# Firebase App Distribution service-account keys (stored as GitHub Actions secrets).
+moodpixels-e732c-ad8b19207e49.json
+firebase-service-account*.json
+service-account*.json
+*-firebase-adminsdk-*.json
