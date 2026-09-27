@@ -1,3 +1,10 @@
+# [0.2.0-preview.17](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.16...v0.2.0-preview.17) (2026-09-27)
+
+
+### Bug Fixes
+
+* preserve Android build after release sync failure ([4ea4c32](https://github.com/WalkingStatue/moodpixels/commit/4ea4c32fcebbef17b99ca24c04083dd767507c86))
+
 # [0.2.0-preview.16](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.15...v0.2.0-preview.16) (2026-09-27)
 
 
