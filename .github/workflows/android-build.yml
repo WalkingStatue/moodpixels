@@ -13,6 +13,10 @@ on:
         type: string
   workflow_dispatch:
     inputs:
+      ref:
+        description: Immutable release tag or commit to build. Defaults to the selected ref.
+        required: false
+        type: string
       channel:
         description: EAS Update channel embedded in the APK.
         required: true

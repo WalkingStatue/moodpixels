@@ -140,18 +140,6 @@ jobs:
             echo "**Action**: Triggered EAS Update Workflow (\`${{ steps.env_vars.outputs.update_workflow }}\`). OTA update is processing — no reinstall needed." >> $GITHUB_STEP_SUMMARY
           fi
 
-      # Step 6: Sync through feature/* -> dev, even if EAS failed. A no-release
-      # rerun retries an existing PR after its CI has passed.
-      - name: Sync release to dev through a PR
-        if: ${{ !cancelled() && steps.semantic_release.outcome == 'success' }}
-        env:
-          GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
-          RELEASE_SYNC_CHECKS_TOKEN: ${{ github.token }}
-          RELEASE_BRANCH: ${{ github.ref_name }}
-          RELEASE_VERSION: ${{ steps.semantic_release.outputs.version }}
-          RELEASE_SYNC_WAIT_FOR_CI: 'true'
-        run: node scripts/sync-release-to-dev.js
-
       - name: Summary (No Release)
         if: steps.semantic_release.outputs.released == 'false'
         run: |
@@ -189,3 +177,33 @@ jobs:
             release-assets/app-release.apk \
             release-assets/moodpixels-build-identity.json \
             --clobber
+
+  # Keep release-history synchronization independent of delivery. A failed
+  # back-sync must never suppress an APK that semantic-release has already
+  # created and classified as native.
+  sync_release_to_dev:
+    name: Sync release to dev
+    needs: release
+    if: ${{ always() && !cancelled() && needs.release.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+      checks: read
+      statuses: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Sync release to dev through a PR
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          RELEASE_SYNC_CHECKS_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ github.ref_name }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+          RELEASE_SYNC_WAIT_FOR_CI: 'true'
+        run: node scripts/sync-release-to-dev.js
