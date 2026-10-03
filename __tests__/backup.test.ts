@@ -3,12 +3,22 @@ import {
   backupFileName,
   buildBackup,
   isValidDateKey,
+  isEditableDateKey,
   parseBackup,
   previewRestore,
   type BackupEntry,
   type BackupEntryMood,
   type BackupMood,
 } from '../lib/backup';
+
+describe('editable day routes', () => {
+  it.each(['2026-02-30', '2026-10-04', '', undefined, ['2026-10-03']])('rejects invalid or future route %p', (value) => {
+    expect(isEditableDateKey(value, '2026-10-03')).toBe(false);
+  });
+  it.each(['2026-10-03', '2024-02-29'])('allows today and real past dates %s', (value) => {
+    expect(isEditableDateKey(value, '2026-10-03')).toBe(true);
+  });
+});
 
 const MOOD: BackupMood = {
   id: 'mood-happy',

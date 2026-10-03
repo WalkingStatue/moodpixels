@@ -111,6 +111,11 @@ export function isValidDateKey(value: unknown): value is string {
   return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
 }
 
+/** Editable routes must identify a real day no later than the local current day. */
+export function isEditableDateKey(value: unknown, today: string): value is string {
+  return isValidDateKey(value) && value <= today;
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 

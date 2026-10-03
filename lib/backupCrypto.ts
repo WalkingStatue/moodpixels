@@ -1,8 +1,9 @@
 /**
  * Passphrase-based backup encryption.
  *
- * Uses `crypto-es` (pure JS, no native code, OTA-safe) for both PBKDF2 key
- * derivation and AES-256 encryption. The backup file stores the salt and IV
+ * Uses pure-JS PBKDF2-SHA256 and AES-256 encryption. UI key derivation uses
+ * noble-hashes' yielding implementation; crypto-es retains the compatible
+ * synchronous reader/exporter and AES/HMAC implementation. The file stores salt and IV
  * alongside the ciphertext so it can be decrypted on any device — the
  * passphrase is the only secret.
  *
@@ -22,12 +23,14 @@ import {
   Utf8,
   WordArray,
 } from 'crypto-es';
+import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
 
 /**
- * OWASP recommendation for PBKDF2-SHA256. In pure-JS environments without native
- * crypto bindings, 100,000 iterations provides solid brute-force resistance while
- * completing in ~1-2s. The value is stored in the envelope so that any change to
- * the default will not break older backups.
+ * Existing format's work factor, retained for compatibility and never reduced
+ * for performance. It is stored in each envelope; the yielding UI path avoids
+ * treating a costly derivation as one long synchronous task.
  */
 export const DEFAULT_PBKDF2_ITERATIONS = 100_000;
 
@@ -98,6 +101,22 @@ function deriveKeys(passphrase: string, salt: WordArray, iterations: number) {
   };
 }
 
+/** Same PBKDF2 bytes as the original exporter, with event-loop yielding. */
+async function deriveBackupKeysAsync(passphrase: string, salt: WordArray, iterations: number, legacy = false) {
+  const bytes = await pbkdf2Async(sha256, passphrase, hexToBytes(salt.toString(Hex)), {
+    c: iterations, dkLen: legacy ? 32 : 64, asyncTick: 8,
+  });
+  try {
+    const material = Hex.parse(bytesToHex(bytes));
+    return {
+      encryptionKey: WordArray.create(material.words.slice(0, 8), 32),
+      authenticationKey: WordArray.create(legacy ? material.words.slice(0, 8) : material.words.slice(8, 16), 32),
+    };
+  } finally {
+    bytes.fill(0);
+  }
+}
+
 function authenticatedHeader(envelope: Pick<EncryptedBackup, 'envelopeVersion' | 'iterations' | 'salt' | 'iv'>): string {
   return `${envelope.envelopeVersion}|${envelope.iterations}|${envelope.salt}|${envelope.iv}`;
 }
@@ -123,6 +142,25 @@ export function encryptBackup(
     throw new Error('Backup encryption iteration count is outside the supported range.');
   }
   const { encryptionKey, authenticationKey } = deriveKeys(passphrase, salt, iterations);
+
+  return sealBackup(json, salt, iv, iterations, { encryptionKey, authenticationKey });
+}
+
+/** UI entry point: preserve v2 compatibility without freezing the JS thread. */
+export async function encryptBackupAsync(
+  json: string,
+  passphrase: string,
+  iterations: number = DEFAULT_PBKDF2_ITERATIONS,
+): Promise<EncryptedBackup> {
+  if (!Number.isInteger(iterations) || iterations < DEFAULT_PBKDF2_ITERATIONS || iterations > 1_000_000) {
+    throw new Error('Backup encryption iteration count is outside the supported range.');
+  }
+  const salt = randomBytes(SALT_BYTES);
+  const iv = randomBytes(IV_BYTES);
+  return sealBackup(json, salt, iv, iterations, await deriveBackupKeysAsync(passphrase, salt, iterations));
+}
+
+function sealBackup(json: string, salt: WordArray, iv: WordArray, iterations: number, { encryptionKey, authenticationKey }: ReturnType<typeof deriveKeys>): EncryptedBackup {
 
   const encrypted = AES.encrypt(json, encryptionKey, {
     iv,
@@ -157,7 +195,9 @@ export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
   return value.encrypted === true
     && (value.envelopeVersion === 1 || value.envelopeVersion === 2)
     && Number.isInteger(value.iterations)
-    && typeof value.ciphertext === 'string' && value.ciphertext.length > 0 && value.ciphertext.length % 2 === 0
+    && typeof value.ciphertext === 'string' && value.ciphertext.length > 0
+    && value.ciphertext.length <= 5 * 1024 * 1024 && value.ciphertext.length % 32 === 0
+    && /^[a-fA-F0-9]+$/.test(value.ciphertext)
     && typeof value.mac === 'string' && /^[a-fA-F0-9]{64}$/.test(value.mac)
     && hex(value.salt, SALT_BYTES)
     && hex(value.iv, IV_BYTES);
@@ -183,7 +223,30 @@ export function decryptBackup(envelope: EncryptedBackup, passphrase: string): De
       ? { encryptionKey: deriveKey(passphrase, salt, iterations), authenticationKey: deriveKey(passphrase, salt, iterations) }
       : deriveKeys(passphrase, salt, iterations);
 
-    // Verify authentication tag if present (tamper detection and wrong key check)
+    return openBackup(envelope, iv, keys);
+  } catch {
+    return { ok: false, error: 'Wrong passphrase — could not decrypt the backup.' };
+  }
+}
+
+/** Async UI reader for both legacy v1 and current v2 envelopes. */
+export async function decryptBackupAsync(envelope: EncryptedBackup, passphrase: string): Promise<DecryptResult> {
+  try {
+    if (!isEncryptedBackup(envelope)) return { ok: false, error: 'That encrypted backup is incomplete or damaged.' };
+    if (envelope.iterations < DEFAULT_PBKDF2_ITERATIONS || envelope.iterations > 1_000_000) {
+      return { ok: false, error: 'That encrypted backup uses an unsupported security setting.' };
+    }
+    const keys = await deriveBackupKeysAsync(passphrase, Hex.parse(envelope.salt), envelope.iterations, envelope.envelopeVersion === 1);
+    return openBackup(envelope, Hex.parse(envelope.iv), keys);
+  } catch {
+    return { ok: false, error: 'Wrong passphrase — could not decrypt the backup.' };
+  }
+}
+
+function openBackup(envelope: EncryptedBackup, iv: WordArray, keys: ReturnType<typeof deriveKeys>): DecryptResult {
+  try {
+
+    // Authentication is mandatory; v1 authenticates ciphertext only for compatibility.
     const protectedValue = envelope.envelopeVersion === 1
       ? envelope.ciphertext
       : `${authenticatedHeader(envelope)}|${envelope.ciphertext}`;
