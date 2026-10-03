@@ -50,7 +50,7 @@ const identity = {
   versionName,
   versionCode: Number(versionCode),
   channel: process.env.APP_UPDATE_CHANNEL,
-  commit: process.env.GITHUB_SHA,
+  commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
   signerSha256,
   apkSha256: sha256,
 };

@@ -35,7 +35,7 @@ export type NudgeReason =
 /**
  * Whether to show the backup reminder.
  *
- * @param lastBackupAt Epoch ms of the last successful export, or `null`.
+ * @param lastBackupAt Epoch ms of the last export attempt, or `null`. The share sheet cannot confirm saving.
  * @param entryCount How many days are logged.
  */
 export function backupNudge({

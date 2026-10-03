@@ -105,6 +105,9 @@ jobs:
         id: change_type
         if: steps.semantic_release.outputs.released == 'true'
         run: node scripts/detect-change-type.js
+        env:
+          RELEASE_CHANNEL: ${{ steps.env_vars.outputs.channel }}
+          RELEASE_REF: ${{ steps.semantic_release.outputs.release_ref }}
 
       # Step 3: Setup EAS CLI for JS-only OTA updates.
       - name: Setup EAS
@@ -174,6 +177,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "v${{ needs.release.outputs.version }}" \
+            --repo "${{ github.repository }}" \
             release-assets/app-release.apk \
             release-assets/moodpixels-build-identity.json \
             --clobber

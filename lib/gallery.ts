@@ -42,12 +42,12 @@ async function createAsset(uri: string): Promise<void> {
  */
 export async function saveToGallery(uri: string): Promise<SaveResult> {
   try {
-    const existing = await getPermissionsAsync(true);
+    const existing = await getPermissionsAsync(true, []);
     // `canAskAgain` false means the user has permanently refused; asking again
     // shows nothing and looks like the button is broken.
     const granted =
       existing.granted ||
-      (existing.canAskAgain && (await requestPermissionsAsync(true)).granted);
+      (existing.canAskAgain && (await requestPermissionsAsync(true, [])).granted);
 
     if (!granted) return { status: 'denied' };
 

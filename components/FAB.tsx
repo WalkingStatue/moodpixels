@@ -29,6 +29,8 @@ export function FAB({ icon = 'plus', onPress }: Props) {
       style={[entranceStyle, { position: 'absolute', right: 20, bottom: 20 }]}
     >
       <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel="Log today's mood"
         onPress={onPress}
         haptic
         activeScale={0.9}

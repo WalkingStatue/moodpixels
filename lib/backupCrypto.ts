@@ -157,7 +157,9 @@ export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
   return value.encrypted === true
     && (value.envelopeVersion === 1 || value.envelopeVersion === 2)
     && Number.isInteger(value.iterations)
-    && typeof value.ciphertext === 'string' && value.ciphertext.length > 0 && value.ciphertext.length % 2 === 0
+    && typeof value.ciphertext === 'string' && value.ciphertext.length > 0
+    && value.ciphertext.length <= 5 * 1024 * 1024 && value.ciphertext.length % 32 === 0
+    && /^[a-fA-F0-9]+$/.test(value.ciphertext)
     && typeof value.mac === 'string' && /^[a-fA-F0-9]{64}$/.test(value.mac)
     && hex(value.salt, SALT_BYTES)
     && hex(value.iv, IV_BYTES);
@@ -183,7 +185,7 @@ export function decryptBackup(envelope: EncryptedBackup, passphrase: string): De
       ? { encryptionKey: deriveKey(passphrase, salt, iterations), authenticationKey: deriveKey(passphrase, salt, iterations) }
       : deriveKeys(passphrase, salt, iterations);
 
-    // Verify authentication tag if present (tamper detection and wrong key check)
+    // Authentication is mandatory; v1 authenticates ciphertext only for compatibility.
     const protectedValue = envelope.envelopeVersion === 1
       ? envelope.ciphertext
       : `${authenticatedHeader(envelope)}|${envelope.ciphertext}`;

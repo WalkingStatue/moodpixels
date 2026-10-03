@@ -14,6 +14,7 @@ import { IconSymbol } from '../../../components/IconSymbol';
 import { useToast } from '../../../components/Toast';
 import { useThemeColors } from '../../../lib/theme';
 import { APP_LOCK_KEY, LOCK_GRACE_MS } from '../../../lib/appLock';
+import { setAppSwitcherPrivacy } from '../../../lib/appPrivacy';
 
 export default function AppLockScreen() {
   const router = useRouter();
@@ -28,6 +29,7 @@ export default function AppLockScreen() {
   }, []);
 
   const toggleLock = async (value: boolean) => {
+    try {
     if (value) {
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
       const isEnrolled = await LocalAuthentication.isEnrolledAsync();
@@ -44,13 +46,24 @@ export default function AppLockScreen() {
       });
       if (!result.success) return;
 
-      setIsLocked(true);
+      await setAppSwitcherPrivacy(true);
       await AsyncStorage.setItem(APP_LOCK_KEY, 'true');
+      setIsLocked(true);
       toast.success('App lock enabled');
     } else {
-      setIsLocked(false);
+      await setAppSwitcherPrivacy(false);
       await AsyncStorage.setItem(APP_LOCK_KEY, 'false');
+      setIsLocked(false);
       toast.info('App lock disabled');
+    }
+    } catch {
+      // If persisting the switch failed, restore protection to the saved policy.
+      try {
+        await setAppSwitcherPrivacy((await AsyncStorage.getItem(APP_LOCK_KEY)) === 'true');
+      } catch {
+        // Authentication still gates the app on resume; report the failed change.
+      }
+      toast.error('Could not change app lock. Please try again.');
     }
   };
 

@@ -1,14 +1,25 @@
 import Constants from 'expo-constants';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { Card } from '../../../components/Card';
 import { AppText } from '../../../components/AppText';
 import { SectionLabel } from '../../../components/SectionLabel';
+import { Button } from '../../../components/Button';
+import { runExternalFlow } from '../../../lib/appLock';
+import { useToast } from '../../../components/Toast';
 
 export default function PrivacyScreen() {
   const router = useRouter();
+  const toast = useToast();
+  const openLink = async (url: string) => {
+    try {
+      await runExternalFlow(() => Linking.openURL(url));
+    } catch {
+      toast.error('Could not open the link. Visit moodpixels.dhruvsaija.in or email support@dhruvsaija.in.');
+    }
+  };
   const version = Constants.expoConfig?.version ?? 'Unknown';
 
   return (
@@ -23,6 +34,19 @@ export default function PrivacyScreen() {
             or a cloud journal service.
           </AppText>
         </Card>
+        <SectionLabel className="mt-6">App lock</SectionLabel>
+        <Card className="px-4 py-4">
+          <AppText variant="caption" color="text-textMuted">
+            Biometrics protect access to the app. They do not encrypt the journal database.
+            Device backup and transfer settings may also affect copies of local app data.
+          </AppText>
+        </Card>
+        <View className="mt-6 mb-6 gap-3">
+          <Button title="Privacy policy" onPress={() => openLink('https://moodpixels.dhruvsaija.in/privacy/')} />
+          <Button title="Terms of use" onPress={() => openLink('https://moodpixels.dhruvsaija.in/terms/')} />
+          <Button title="Email support" onPress={() => openLink('mailto:support@dhruvsaija.in')} />
+          <AppText variant="caption" color="text-textMuted">support@dhruvsaija.in. Include your app version and device model; please do not send journal notes or backups.</AppText>
+        </View>
 
         <SectionLabel className="mt-6">Backups</SectionLabel>
         <Card className="px-4 py-4">

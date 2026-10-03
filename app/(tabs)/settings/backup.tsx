@@ -123,7 +123,7 @@ export default function BackupScreen() {
       toast.error(parsed.error);
       return;
     }
-    const { backup, stats } = parsed;
+    const { backup } = parsed;
     const existingDates = new Set(
       (await db.select({ date: dayEntries.date }).from(dayEntries)).map((entry) => entry.date),
     );
@@ -132,29 +132,31 @@ export default function BackupScreen() {
     const skippedDates = new Set(preview.conflictingDates);
     const newEntryMoods = backup.entryMoods.filter((entryMood) => !skippedDates.has(entryMood.dayEntryDate));
 
-    if (skippedDates.size > 0) {
+    {
       const confirmed = await new Promise<boolean>((resolve) => {
         Alert.alert(
           'Review restore',
-          `${preview.newDates.length} new days will be imported. ${skippedDates.size} existing day${skippedDates.size === 1 ? '' : 's'} will be kept unchanged.`,
+          `${preview.newDates.length} new days will be imported. ${skippedDates.size} existing day${skippedDates.size === 1 ? '' : 's'} will be kept unchanged. Existing mood definitions will also be kept; missing moods will be added.`,
           [
             { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
             { text: 'Import new days', onPress: () => resolve(true) },
           ],
+          { cancelable: true, onDismiss: () => resolve(false) },
         );
       });
       if (!confirmed) return;
     }
 
+    let addedMoods = 0;
     db.transaction((tx) => {
       // Moods first: day_entry_moods.mood_id is a foreign key to them, and
       // foreign keys are now enforced (see db/db.ts).
       for (const mood of backup.moods) {
-        tx
+        addedMoods += tx
           .insert(moodDefinitions)
           .values(mood)
           .onConflictDoNothing()
-          .run();
+          .run().changes;
       }
       for (const entry of newEntries) {
         tx
@@ -173,7 +175,7 @@ export default function BackupScreen() {
     });
 
     toast.success(
-      `Imported ${newEntries.length} ${newEntries.length === 1 ? 'day' : 'days'} and ${stats.moods} moods`,
+      `Imported ${newEntries.length} ${newEntries.length === 1 ? 'day' : 'days'} and ${addedMoods} new moods`,
     );
   };
 
@@ -188,7 +190,12 @@ export default function BackupScreen() {
       if (result.canceled || !result.assets?.length) return;
 
       setImporting(true);
-      const text = await new File(result.assets[0].uri).text();
+      const file = new File(result.assets[0].uri);
+      if (file.size > 5 * 1024 * 1024) {
+        toast.error('That backup is too large to import safely');
+        return;
+      }
+      const text = await file.text();
       if (text.length > 5 * 1024 * 1024) {
         toast.error('That backup is too large to import safely');
         return;
@@ -268,18 +275,18 @@ export default function BackupScreen() {
             <IconSymbol name="alert-circle" size={19} color={colors.accent} />
             <View className="flex-1 ml-3">
               <AppText variant="callout">
-                {nudge === 'never' ? 'You have no backup yet' : 'Your backup is out of date'}
+                {nudge === 'never' ? 'Keep a copy of your journal' : 'Time for a fresh backup'}
               </AppText>
               <AppText variant="caption" color="text-textMuted" className="mt-0.5">
                 {nudge === 'never'
-                  ? `${entryCount} days logged, and nothing saved anywhere else. A lost phone loses all of it.`
-                  : `Last exported ${sinceDays} days ago. Anything since then exists only on this device.`}
+                  ? `${entryCount} days logged. Export a copy and check that you saved it outside this app.`
+                  : `Last export attempted ${sinceDays} days ago. Save a fresh copy somewhere you can find it.`}
               </AppText>
             </View>
           </Card>
         ) : sinceDays !== null ? (
           <AppText variant="caption" color="text-textFaint" className="mt-4 text-center">
-            Last exported {sinceDays === 0 ? 'today' : `${sinceDays} days ago`}
+            Last export attempted {sinceDays === 0 ? 'today' : `${sinceDays} days ago`}. Check that you saved the file; closing the share sheet does not confirm a saved backup.
           </AppText>
         ) : null}
 
