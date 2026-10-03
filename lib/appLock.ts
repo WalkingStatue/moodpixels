@@ -21,6 +21,36 @@
 
 export const APP_LOCK_KEY = 'moodpixels_app_lock';
 
+/** Resolve startup without leaving the loading screen on a rejected native call. */
+export async function initializeAppLock({
+  readLock,
+  authenticate,
+  releasePrivacy,
+  reportError,
+}: {
+  readLock: () => Promise<string | null>;
+  authenticate: () => Promise<boolean>;
+  releasePrivacy: () => Promise<void>;
+  reportError: (message: string, error: unknown) => void;
+}): Promise<boolean> {
+  try {
+    if (await readLock() === 'true') return await authenticate();
+    try {
+      await releasePrivacy();
+    } catch (error) {
+      // Lock is explicitly off. A disappearing Android activity can reject
+      // this cleanup; failing to REMOVE protection cannot expose locked data.
+      reportError('Could not release screen privacy while App Lock is off', error);
+    }
+    return true;
+  } catch (error) {
+    // An unreadable preference or failed protection/authentication must not
+    // unlock a journal whose lock policy is unknown or enabled.
+    reportError('Could not initialize App Lock', error);
+    return false;
+  }
+}
+
 /** How long the app may sit in the background before the lock re-arms. */
 export const LOCK_GRACE_MS = 20_000;
 
