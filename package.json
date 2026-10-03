@@ -1,7 +1,7 @@
 {
   "name": "moodpixels",
   "main": "expo-router/entry",
-  "version": "0.2.0-preview.17",
+  "version": "0.2.0-preview.18",
   "dependencies": {
     "@noble/hashes": "2.4.0",
     "@expo-google-fonts/inter": "^0.4.2",
