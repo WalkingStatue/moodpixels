@@ -2,6 +2,65 @@
 
 Status checked on 3 October 2026 against dev at d64b786 and the changes on feature/remaining-release-readiness. This is the execution checklist for the September 26 research and release plan. A code fix is not evidence that a physical-device or store gate has passed.
 
+## Android emulator verification — 3 October 2026
+
+Base native build: dev commit a3f852c (PR #60 merged), MoodPixels Dev
+`com.walkingstatuesteam.moodpixels.dev`, version `0.2.0-preview.17`, versionCode 1,
+minSdk 24 / targetSdk 36. Device: Medium_Phone, Google sdk_gphone64_x86_64,
+Android 16 / API 36. APK debug certificate SHA-256:
+`fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c`.
+Embedded runtime: `08715445914bd62fa35166e5fafba2055b0a18e2`.
+Follow-up startup and backup fixes were loaded through Metro from
+`feature/android-emulator-verification`, not installed as a signed production update.
+Only fictional journal data was used. Native builds were stopped before running
+the emulator; Metro used two workers and IPv4 localhost only.
+
+- Passed: save Excited + Happy on 2026-10-03; save a note-only day on 2026-10-02;
+  both entries survive an app restart. Insights shows 2 logs, a 2-day streak and
+  2/3 days logged; note-only days do not enter mood rankings.
+- Passed: deep links for 2026-10-04 and 2026-02-30 show “This day cannot be opened”.
+- Passed: installed package has no READ_EXTERNAL_STORAGE, READ_MEDIA_* or
+  ACCESS_MEDIA_LOCATION request; gallery export creates an image in DCIM.
+- Passed: Android document-picker restore preview reports 2 new days and 1
+  overlap. Cancelling changes no rows. Confirming adds a note-only day and an
+  archived custom mood/day while preserving the overlapping original day.
+- Passed: a temporary SQLite trigger aborting the second new restore day causes
+  the actual UI import transaction to fail. All mood, day and join rows match
+  the pre-import snapshot exactly. The trigger was removed before normal restore.
+  This is one native failure position, NOT the complete save/clear/restore matrix.
+- Passed: denying notification permission leaves reminders off; granting it
+  schedules exactly one daily reminder at 21:00. After external permission
+  revocation and a full cold start, the saved setting is off and schedule empty.
+- Passed: with no enrolled biometrics, lock enabling leaves the journal open.
+  After enrolling an emulator-only fingerprint, cancelling enable does not enable
+  the lock, successful simulated authentication enables it, and its setting
+  persists. Enabled screenshots are black; a short background trip is within
+  grace, a 22-second trip prompts again, cancellation shows App Locked, and
+  disabling restores normal screenshots. Physical biometric/recent-app preview,
+  external-flow and production-cold-start checks remain outstanding.
+- Found/fixed: an unlocked startup could reject screen-privacy cleanup when the
+  Android activity disappeared, leaving authChecked unset. Startup now reports
+  cleanup failure and completes only when lock is explicitly off; unreadable or
+  enabled lock policy fails closed. Six regression cases cover the policy.
+- Found/fixed in code: synchronous PBKDF2 took 22,438 ms for a tiny encrypted
+  backup in this emulator. UI export/import now await noble-hashes 2.4.0's
+  yielding PBKDF2-SHA256 path, preserving 100,000 iterations, independent keys,
+  AES/HMAC envelope v2 and legacy v1 compatibility. Cross-reader, Unicode,
+  wrong-password, tampered-header and timer-yield tests pass. Native remeasurement
+  and full encrypted file-picker round-trip must be recorded before closure.
+- Automated verification: 27 Jest suites / 374 tests, TypeScript and lint passed.
+- Paused at the user's request before the encrypted picker round-trip: the
+  Android keyboard obscures the backup passphrase modal. A trial height-based
+  keyboard-avoidance change did not fix it and was reverted. This UI issue and
+  native post-fix encryption timing remain open; preview promotion is not a
+  claim that those checks passed.
+
+These results do not close any two-physical-device, old-signed-install upgrade,
+Play Console, production-signing, full rollback-matrix, accessibility or
+lower-end performance gate below. The new dependency also changes fingerprint
+inputs: use the existing conservative native-build release path before shipping,
+even though the library itself has no native module.
+
 ## Already implemented before this work
 
 - Save and clear use synchronous Drizzle transactions with synchronous statements.

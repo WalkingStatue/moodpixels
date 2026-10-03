@@ -19,7 +19,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
 import { sweepOrphanRows } from '../lib/dbHealth';
-import { APP_LOCK_KEY, relockDecision } from '../lib/appLock';
+import { APP_LOCK_KEY, initializeAppLock, relockDecision } from '../lib/appLock';
 import { setAppSwitcherPrivacy } from '../lib/appPrivacy';
 import { isReminderResponse, reconcileReminder, reminderResponseKey } from '../lib/reminder';
 import { todayStr } from '../lib/streaks';
@@ -154,13 +154,13 @@ function RootContent() {
         console.error('Failed to reconcile the daily reminder', e);
       }
 
-      const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
-      if (lockVal === 'true') {
-        await authenticate('Authenticate to access MoodPixels');
-      } else {
-        await setAppSwitcherPrivacy(false);
-        setIsAuthenticated(true);
-      }
+      const authenticated = await initializeAppLock({
+        readLock: () => AsyncStorage.getItem(APP_LOCK_KEY),
+        authenticate: () => authenticate('Authenticate to access MoodPixels'),
+        releasePrivacy: () => setAppSwitcherPrivacy(false),
+        reportError: (message, error) => console.warn(message, error),
+      });
+      setIsAuthenticated(authenticated);
       setAuthChecked(true);
     }
     seedAndLock();
@@ -181,11 +181,16 @@ function RootContent() {
       backgroundedAt.current = null;
       if (decision !== 'relock') return;
 
-      const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
-      if (lockVal !== 'true') return;
+      try {
+        const lockVal = await AsyncStorage.getItem(APP_LOCK_KEY);
+        if (lockVal !== 'true') return;
 
-      setIsAuthenticated(false);
-      await authenticate('Authenticate to resume MoodPixels');
+        setIsAuthenticated(false);
+        await authenticate('Authenticate to resume MoodPixels');
+      } catch (error) {
+        console.error('Could not read App Lock on resume', error);
+        setIsAuthenticated(false);
+      }
     });
     return () => subscription.remove();
   }, []);

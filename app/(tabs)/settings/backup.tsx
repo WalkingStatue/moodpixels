@@ -17,8 +17,8 @@ import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
 import { buildBackup, backupFileName, parseBackup, previewRestore } from '../../../lib/backup';
 import {
-  encryptBackup,
-  decryptBackup,
+  encryptBackupAsync,
+  decryptBackupAsync,
   isEncryptedBackup,
   type EncryptedBackup,
 } from '../../../lib/backupCrypto';
@@ -79,7 +79,7 @@ export default function BackupScreen() {
 
       const rawJson = JSON.stringify(backup, null, 2);
       if (passphrase && passphrase.length > 0) {
-        const envelope = encryptBackup(rawJson, passphrase);
+        const envelope = await encryptBackupAsync(rawJson, passphrase);
         file.write(JSON.stringify(envelope, null, 2));
       } else {
         file.write(rawJson);
@@ -229,7 +229,7 @@ export default function BackupScreen() {
     if (!pendingEncryptedBackup) return;
     setImporting(true);
     try {
-      const dec = decryptBackup(pendingEncryptedBackup, importPassphrase);
+      const dec = await decryptBackupAsync(pendingEncryptedBackup, importPassphrase);
       if (!dec.ok) {
         toast.error(dec.error);
         return;
