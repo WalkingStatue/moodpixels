@@ -4,6 +4,7 @@ import {
   isEncryptedBackup,
   type EncryptedBackup,
 } from '../lib/backupCrypto';
+import { AES, CBC, Hex, HmacSHA256, PBKDF2, Pkcs7, SHA256Algo } from 'crypto-es';
 
 const SAMPLE_JSON = JSON.stringify({
   version: 4,
@@ -12,7 +13,34 @@ const SAMPLE_JSON = JSON.stringify({
   entryMoods: [],
 });
 
+describe('encrypted envelope structure', () => {
+  const envelope = {
+    encrypted: true as const, envelopeVersion: 2 as const, iterations: 100_000,
+    salt: '00'.repeat(16), iv: '11'.repeat(16), ciphertext: '22'.repeat(16), mac: '33'.repeat(32),
+  };
+  it.each(['zz'.repeat(16), '22'.repeat(15), '22'.repeat(3 * 1024 * 1024)])('rejects invalid or excessive ciphertext before key derivation', (ciphertext) => {
+    expect(isEncryptedBackup({ ...envelope, ciphertext })).toBe(false);
+    expect(decryptBackup({ ...envelope, ciphertext }, 'passphrase').ok).toBe(false);
+  });
+  it('requires the authentication tag', () => {
+    expect(isEncryptedBackup({ ...envelope, mac: undefined })).toBe(false);
+  });
+});
+
 describe('encryptBackup / decryptBackup', () => {
+  it('reads the legacy v1 algorithm without using the current exporter', () => {
+    const salt = Hex.parse('00112233445566778899aabbccddeeff');
+    const iv = Hex.parse('ffeeddccbbaa99887766554433221100');
+    const passphrase = 'legacy-test-password';
+    const key = PBKDF2(passphrase, salt, { keySize: 8, iterations: 100_000, hasher: SHA256Algo });
+    const ciphertext = AES.encrypt(SAMPLE_JSON, key, { iv, mode: CBC, padding: Pkcs7 }).ciphertext!.toString(Hex);
+    const legacy: EncryptedBackup = {
+      encrypted: true, envelopeVersion: 1, iterations: 100_000,
+      salt: salt.toString(Hex), iv: iv.toString(Hex), ciphertext,
+      mac: HmacSHA256(ciphertext, key).toString(Hex),
+    };
+    expect(decryptBackup(legacy, passphrase)).toEqual({ ok: true, json: SAMPLE_JSON });
+  });
   it('round-trips: encrypt then decrypt returns identical JSON', () => {
     const passphrase = 'test-passphrase-123!';
     const envelope = encryptBackup(SAMPLE_JSON, passphrase);

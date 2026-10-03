@@ -1,5 +1,7 @@
 module.exports = {
   preset: "jest-expo",
+  // The separate public website uses Playwright, not the mobile Jest preset.
+  roots: ['<rootDir>/__tests__', '<rootDir>/__mocks__'],
   // Reanimated 4 pulls in react-native-worklets, whose `*.native.ts` entry
   // requires a native module that does not exist under jest — importing it
   // throws before any test runs. This resolver (shipped by the package for

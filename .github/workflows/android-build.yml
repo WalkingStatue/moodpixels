@@ -11,6 +11,11 @@ on:
         description: EAS Update channel embedded in the APK.
         required: true
         type: string
+      build_bundle:
+        description: Also build a signed Play AAB; never submit automatically.
+        required: false
+        default: false
+        type: boolean
   workflow_dispatch:
     inputs:
       ref:
@@ -22,7 +27,12 @@ on:
         required: true
         default: preview
         type: choice
-        options: [preview, production]
+        options: [preview, staging, production]
+      build_bundle:
+        description: Also build a signed AAB for manual Play internal testing.
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build:
@@ -110,6 +120,39 @@ jobs:
           node scripts/write-build-identity.js \
             android/app/build/outputs/apk/release/app-release.apk \
             android/app/build/outputs/apk/release/moodpixels-build-identity.json
+
+      - name: Build signed Play bundle
+        if: inputs.build_bundle
+        working-directory: android
+        run: |
+          ./gradlew :app:bundleRelease \
+            --init-script ../scripts/android-ci.init.gradle \
+            --stacktrace --max-workers=2 --no-parallel \
+            '-Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1536m -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8'
+
+      - name: Validate Play bundle and record identity
+        if: inputs.build_bundle
+        env:
+          ANDROID_PACKAGE: com.walkingstatuesteam.moodpixels
+        run: |
+          curl --fail --location --retry 3 \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar \
+            --output "$RUNNER_TEMP/bundletool.jar"
+          node scripts/write-bundle-identity.js \
+            android/app/build/outputs/bundle/release/app-release.aab \
+            "$RUNNER_TEMP/bundletool.jar" \
+            android/app/build/outputs/bundle/release/moodpixels-bundle-identity.json
+
+      - name: Upload Play bundle and identity
+        if: inputs.build_bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: moodpixels-android-aab
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/bundle/release/moodpixels-bundle-identity.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Report remaining build resources
         if: always()

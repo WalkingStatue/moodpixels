@@ -19,6 +19,8 @@ import { useToast } from '../../components/Toast';
 import { useThemeColors } from '../../lib/theme';
 import { MONTH_NAMES } from '../../lib/grid';
 import { promoteToPrimary, toggleSelection } from '../../lib/daySelection';
+import { isEditableDateKey } from '../../lib/backup';
+import { todayStr } from '../../lib/streaks';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -47,6 +49,22 @@ function formatDate(date: string): string {
 
 export default function DayDetailScreen() {
   const { date } = useLocalSearchParams<{ date: string }>();
+  const router = useRouter();
+  if (!isEditableDateKey(date, todayStr())) {
+    return (
+      <Screen>
+        <View className="flex-1 items-center justify-center px-8">
+          <AppText variant="callout">This day cannot be opened</AppText>
+          <AppText variant="footnote" className="mt-2 mb-4">Choose today or an earlier calendar day.</AppText>
+          <Button title="Go to journal" onPress={() => router.replace('/')} />
+        </View>
+      </Screen>
+    );
+  }
+  return <EditableDayDetailScreen key={date} date={date} />;
+}
+
+function EditableDayDetailScreen({ date }: { date: string }) {
   const router = useRouter();
   const navigation = useNavigation();
   const colors = useThemeColors();
@@ -167,6 +185,10 @@ export default function DayDetailScreen() {
   };
 
   const handleSave = async () => {
+    if (!isEditableDateKey(date, todayStr())) {
+      toast.error('Choose today or an earlier calendar day');
+      return;
+    }
     const trimmedNote = note.trim();
 
     // A day needs a mood OR a note — not necessarily a mood. Requiring one
@@ -178,6 +200,12 @@ export default function DayDetailScreen() {
     try {
       const now = new Date().toISOString();
       db.transaction((tx) => {
+        for (const id of selectedMoods) {
+          const mood = tx.select().from(moodDefinitions).where(eq(moodDefinitions.id, id)).get();
+          if (!mood || (mood.isArchived && !initial.moods.includes(id))) {
+            throw new Error('A selected mood is no longer available.');
+          }
+        }
         tx
           .insert(dayEntries)
           .values({ date, note: trimmedNote, createdAt: now, updatedAt: now })
@@ -215,6 +243,7 @@ export default function DayDetailScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
+            if (!isEditableDateKey(date, todayStr())) throw new Error('This date is no longer editable.');
             db.transaction((tx) => {
               tx.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date)).run();
               tx.delete(dayEntries).where(eq(dayEntries.date, date)).run();

@@ -108,8 +108,8 @@ export default function StatsScreen() {
   }, [entriesData]);
 
   const monthDates = useMemo(
-    () => Object.keys(primaryByDate).filter((d) => d.startsWith(prefix)).sort(),
-    [primaryByDate, prefix],
+    () => (datesData ?? []).map((entry) => entry.date).filter((d) => d.startsWith(prefix) && d <= today).sort(),
+    [datesData, prefix, today],
   );
 
   // ── F1: how the month felt, and how that compares ──────────────────────
@@ -121,8 +121,8 @@ export default function StatsScreen() {
   const trend = useMemo(() => valenceTrend(monthScores, prevScores), [monthScores, prevScores]);
 
   const consistency = useMemo(
-    () => loggingConsistency(Object.keys(primaryByDate), year, month, today),
-    [primaryByDate, year, month, today],
+    () => loggingConsistency((datesData ?? []).map((entry) => entry.date), year, month, today),
+    [datesData, year, month, today],
   );
 
   const weekdays = useMemo(() => weekdayAverages(monthScores, weekStart), [monthScores, weekStart]);
@@ -134,6 +134,7 @@ export default function StatsScreen() {
     const tally: Record<string, { count: number; colorHex: string; emotion: string | null }> = {};
     for (const date of monthDates) {
       const mood = primaryByDate[date];
+      if (!mood) continue; // Note-only days count as logs, but have no mood score.
       if (!tally[mood.label]) {
         tally[mood.label] = { count: 0, colorHex: mood.colorHex, emotion: mood.emotion };
       }
