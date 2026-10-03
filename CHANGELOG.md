@@ -1,3 +1,11 @@
+# [0.2.0-preview.18](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.17...v0.2.0-preview.18) (2026-10-03)
+
+
+### Bug Fixes
+
+* close remaining journal and release readiness gaps ([5f48cc7](https://github.com/WalkingStatue/moodpixels/commit/5f48cc7b68184e8be045ebbad73567096da98cd4))
+* handle lock startup failures and yield backup key derivation ([24fc564](https://github.com/WalkingStatue/moodpixels/commit/24fc56470675a883f3c445b16547addcf3caa732))
+
 # [0.2.0-preview.17](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.16...v0.2.0-preview.17) (2026-09-27)
 
 
