@@ -30,9 +30,19 @@ function releaseRange(channel, ref, runGit = git) {
 function classifyFiles(files, readJson) {
   const reasons = [];
   for (const file of files) {
-    if (/^(android|ios|assets)\//.test(file)
+    if (file === 'package-lock.json') {
+      const stripReleaseVersion = (lock) => {
+        const copy = structuredClone(lock);
+        delete copy.version;
+        if (copy.packages && copy.packages['']) delete copy.packages[''].version;
+        return copy;
+      };
+      if (JSON.stringify(stripReleaseVersion(readJson('base', file))) !== JSON.stringify(stripReleaseVersion(readJson('head', file)))) {
+        reasons.push('Dependency lockfile changed');
+      }
+    } else if (/^(android|ios|assets)\//.test(file)
       || /^app\.config\.(js|ts|mjs|cjs)$/.test(file)
-      || /^(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|eas\.json)$/.test(file)
+      || /^(yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|eas\.json)$/.test(file)
       || /^(metro|babel)\.config\./.test(file)
       || /^\.github\/workflows\/android-/.test(file)
       || /^scripts\/(configure-android-signing\.js|android-ci\.init\.gradle)$/.test(file)) {

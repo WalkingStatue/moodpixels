@@ -84,8 +84,16 @@ jobs:
         id: semantic_release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npx semantic-release
+          set -o pipefail
+          if ! npx semantic-release 2>&1 | tee "$RUNNER_TEMP/semantic-release.log"; then
+            if grep -Fq 'refs/notes/semantic-release-' "$RUNNER_TEMP/semantic-release.log" && grep -Fq 'missing necessary objects' "$RUNNER_TEMP/semantic-release.log"; then
+              node scripts/recover-partial-release.js
+            else
+              exit 1
+            fi
+          fi
           if [ -f .release-version ]; then
             VERSION=$(cat .release-version)
             echo "released=true" >> $GITHUB_OUTPUT

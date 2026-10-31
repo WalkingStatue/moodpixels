@@ -24,12 +24,20 @@ test('missing history and first channel release cannot approve OTA', () => {
   assert.throws(() => releaseRange('preview', 'HEAD', () => { throw new Error('git failed'); }));
 });
 
-for (const file of ['assets/images/custom-launch.png', 'package-lock.json', 'app.config.ts', 'android/build.gradle', 'eas.json']) {
+for (const file of ['assets/images/custom-launch.png', 'app.config.ts', 'android/build.gradle', 'eas.json']) {
   test(`${file} requires a native build`, () => assert.ok(classifyFiles([file], () => ({})).length));
 }
 
 test('removed dependencies require a binary regardless of node_modules', () => {
   assert.ok(classifyFiles(['package.json'], (side) => ({ dependencies: side === 'base' ? { 'native-package': '1' } : {} })).length);
+});
+
+test('lockfile release versions alone do not require a binary', () => {
+  assert.deepEqual(classifyFiles(['package-lock.json'], (side) => ({ version: side, packages: { '': { version: side, dependencies: { expo: '57' } }, 'node_modules/expo': { version: '57' } } })), []);
+});
+
+test('a changed resolved lockfile dependency requires a binary', () => {
+  assert.ok(classifyFiles(['package-lock.json'], (side) => ({ version: '1', packages: { '': { version: '1' }, 'node_modules/expo': { version: side } } })).length);
 });
 
 test('version-only edits and journal JS changes remain OTA eligible', () => {
