@@ -1,3 +1,15 @@
+# [0.2.0-preview.19](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.18...v0.2.0-preview.19) (2026-10-31)
+
+
+### Bug Fixes
+
+* protect journal recovery and backup flows ([b9a4344](https://github.com/WalkingStatue/moodpixels/commit/b9a434423baf1db31ed34198fd9bcab76507af4b))
+
+
+### Features
+
+* add first-run onboarding flow ([83225c8](https://github.com/WalkingStatue/moodpixels/commit/83225c8e10462a51ee6049371fe2069f615f69e4))
+
 # [0.2.0-preview.18](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.17...v0.2.0-preview.18) (2026-10-03)
 
 
