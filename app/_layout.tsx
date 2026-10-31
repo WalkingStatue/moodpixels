@@ -18,6 +18,12 @@ import * as LocalAuthentication from 'expo-local-authentication';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState, useRef } from 'react';
 import { syncDefaultMoods } from '../db/seed';
+import { expoDb } from '../db/db';
+import { prepareOnboarding } from '../lib/onboarding';
+import { restoreHandoffGate } from '../lib/restoreHandoffGate';
+import { OnboardingHandoff } from '../components/OnboardingHandoff';
+import { parseOnboardingHandoff, createOnboardingChoiceHandler } from '../lib/onboardingNavigation';
+import { OnboardingScreen, OnboardingDestination } from '../components/OnboardingScreen';
 import { sweepOrphanRows } from '../lib/dbHealth';
 import { APP_LOCK_KEY, initializeAppLock, relockDecision } from '../lib/appLock';
 import { setAppSwitcherPrivacy } from '../lib/appPrivacy';
@@ -95,6 +101,12 @@ function RootContent() {
   });
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authChecked, setAuthChecked] = useState(false);
+  const [onboarding, setOnboarding] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState(false);
+  const handoff = parseOnboardingHandoff(onboarding);
+  const chooseOnboarding = useRef(createOnboardingChoiceHandler((value) => AsyncStorage.setItem('moodpixels_onboarding', value))).current;
+  const [onboardingError, setOnboardingError] = useState(false);
+  const [handoffStarted, setHandoffStarted] = useState(false);
   const appState = useRef(AppState.currentState);
   /**
    * When the app last went to BACKGROUND, or null if it hasn't.
@@ -129,9 +141,21 @@ function RootContent() {
     async function seedAndLock() {
       if (!success) return;
       try {
-        await syncDefaultMoods();
+        const state = await prepareOnboarding({
+          readState: () => AsyncStorage.getItem('moodpixels_onboarding'),
+          writeState: (value) => AsyncStorage.setItem('moodpixels_onboarding', value),
+          hasExistingData: async () => {
+            const row = expoDb.getFirstSync<{ found: number }>('SELECT 1 AS found WHERE EXISTS (SELECT 1 FROM mood_definitions) OR EXISTS (SELECT 1 FROM day_entries) OR EXISTS (SELECT 1 FROM restore_state)');
+            return !!row || (await AsyncStorage.getItem('moodpixels_seed_version')) !== null;
+          },
+          seed: syncDefaultMoods,
+          reportError: (error) => console.error('Failed to prepare onboarding state or seed db', error),
+        });
+        setOnboarding(state);
       } catch (e) {
-        console.error('Failed to seed db', e);
+        console.error('Failed to prepare onboarding', e);
+        setStartupError(true);
+        return;
       }
 
       // B2 follow-up: installs predating PRAGMA foreign_keys = ON may hold
@@ -195,7 +219,7 @@ function RootContent() {
     return () => subscription.remove();
   }, []);
 
-  const ready = success && authChecked && fontsLoaded && appearanceReady;
+  const ready = success && authChecked && fontsLoaded && appearanceReady && onboarding !== null;
 
   /*
    * B5: a reminder tap lands on today's entry sheet, which is the whole point
@@ -214,7 +238,7 @@ function RootContent() {
   const handledResponse = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!ready || !isAuthenticated || !lastResponse) return;
+    if (!ready || !isAuthenticated || onboarding !== 'complete' || !lastResponse) return;
     if (!isReminderResponse(lastResponse)) return;
 
     const responseKey = reminderResponseKey(lastResponse);
@@ -222,15 +246,16 @@ function RootContent() {
     handledResponse.current = responseKey;
 
     router.push(`/day/${todayStr()}`);
-  }, [ready, isAuthenticated, lastResponse, router]);
+  }, [ready, isAuthenticated, onboarding, lastResponse, router]);
+
 
   useEffect(() => {
-    if (ready || error) SplashScreen.hideAsync();
-  }, [ready, error]);
+    if (ready || error || startupError) SplashScreen.hideAsync();
+  }, [ready, error, startupError]);
 
   const statusBar = <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />;
 
-  if (error) {
+  if (error || startupError) {
     return (
       <View className="flex-1 bg-background items-center justify-center px-8">
         {statusBar}
@@ -241,7 +266,7 @@ function RootContent() {
           Something went wrong
         </AppText>
         <AppText variant="footnote" color="text-textMuted" className="mt-1.5 text-center">
-          {error.message}
+          {error?.message ?? 'Could not prepare your journal. Please restart the app.'}
         </AppText>
       </View>
     );
@@ -278,14 +303,38 @@ function RootContent() {
     );
   }
 
+  if (onboarding === 'pending') {
+    const finish = async (target: OnboardingDestination) => {
+      try {
+        const state = await chooseOnboarding(target, todayStr());
+        if (!state) return;
+        setOnboardingError(false);
+        // An explicit choice wins over a notification received during onboarding.
+        if (lastResponse && isReminderResponse(lastResponse)) {
+          handledResponse.current = reminderResponseKey(lastResponse);
+        }
+        setOnboarding(state);
+      } catch (e) {
+        console.error('Could not save onboarding choice', e);
+        setOnboardingError(true);
+      }
+    };
+    return <View className="flex-1 bg-background">{statusBar}<OnboardingScreen onComplete={finish} />{onboardingError && <AppText className="text-center">Could not save your choice. Please try again.</AppText>}</View>;
+  }
+
   return (
     <View className="flex-1 bg-background">
       {statusBar}
+      <View style={{ flex: 1 }} pointerEvents={handoff && !handoffStarted ? 'none' : 'auto'} accessibilityElementsHidden={!!handoff && !handoffStarted} importantForAccessibility={handoff && !handoffStarted ? 'no-hide-descendants' : 'auto'}>
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="day/[date]" options={{ presentation: 'modal' }} />
         <Stack.Screen name="notes" options={{ presentation: 'modal' }} />
       </Stack>
+      </View>
+      {handoff && <OnboardingHandoff onNavigationStarted={() => setHandoffStarted(true)} destination={handoff.destination} date={handoff.date} onHandled={() => { restoreHandoffGate.disable(); setOnboarding('complete'); }} onStart={() => {
+        if (lastResponse && isReminderResponse(lastResponse)) handledResponse.current = reminderResponseKey(lastResponse);
+      }} />}
     </View>
   );
 }

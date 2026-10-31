@@ -21,6 +21,7 @@ import { MONTH_NAMES } from '../../lib/grid';
 import { promoteToPrimary, toggleSelection } from '../../lib/daySelection';
 import { isEditableDateKey } from '../../lib/backup';
 import { todayStr } from '../../lib/streaks';
+import { afterEntrySave } from '../../lib/onboardingNavigation';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -48,7 +49,7 @@ function formatDate(date: string): string {
 }
 
 export default function DayDetailScreen() {
-  const { date } = useLocalSearchParams<{ date: string }>();
+  const { date, onboarding } = useLocalSearchParams<{ date: string; onboarding?: string }>();
   const router = useRouter();
   if (!isEditableDateKey(date, todayStr())) {
     return (
@@ -61,10 +62,10 @@ export default function DayDetailScreen() {
       </Screen>
     );
   }
-  return <EditableDayDetailScreen key={date} date={date} />;
+  return <EditableDayDetailScreen key={date} date={date} onboarding={onboarding} />;
 }
 
-function EditableDayDetailScreen({ date }: { date: string }) {
+function EditableDayDetailScreen({ date, onboarding }: { date: string; onboarding?: string }) {
   const router = useRouter();
   const navigation = useNavigation();
   const colors = useThemeColors();
@@ -181,7 +182,8 @@ function EditableDayDetailScreen({ date }: { date: string }) {
   };
 
   const close = () => {
-    router.back();
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   };
 
   const handleSave = async () => {
@@ -228,7 +230,10 @@ function EditableDayDetailScreen({ date }: { date: string }) {
         }
       });
       isSaving.current = true;
-      router.back();
+      const continuation = afterEntrySave(onboarding);
+      if (continuation) router.replace(continuation as Parameters<typeof router.replace>[0]);
+      else if (router.canGoBack()) router.back();
+      else router.replace('/');
     } catch (e) {
       console.error(e);
       toast.error('Could not save entry');

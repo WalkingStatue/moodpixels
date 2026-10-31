@@ -165,7 +165,7 @@ export default function ReminderScreen() {
 
   return (
     <Screen scroll>
-      <ScreenHeader title="Reminder" compact onBack={() => router.back()} />
+      <ScreenHeader title="Reminder" compact onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
 
       <View className="px-screen">
         <Card className="items-center px-5 py-6">

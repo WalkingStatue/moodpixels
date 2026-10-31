@@ -1,5 +1,8 @@
 import { View, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useNavigation } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { finishFreshMoodSetup, SEED_VERSION } from '../../../db/seed';
+import { restoreBackupRows } from '../../../db/restore';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
@@ -23,6 +26,7 @@ import {
   type EncryptedBackup,
 } from '../../../lib/backupCrypto';
 import { runExternalFlow } from '../../../lib/appLock';
+import { restoreHandoffGate } from '../../../lib/restoreHandoffGate';
 import {
   BACKUP_STALE_DAYS,
   backupNudge,
@@ -35,6 +39,7 @@ import { useEffect, useState } from 'react';
 
 export default function BackupScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const [exporting, setExporting] = useState(false);
@@ -57,6 +62,32 @@ export default function BackupScreen() {
   useEffect(() => {
     loadLastBackupAt().then(setLastBackupAt);
   }, []);
+
+  // Keep the persisted backup handoff until leaving, so a crash after the
+  // SQLite commit cannot cause startup seeding to replace restored identities.
+  useEffect(() => {
+    let leaving = false;
+    const unsubscribeBlur = navigation.addListener('blur', () => { void restoreHandoffGate.close(); });
+    const unsubscribeRemove = navigation.addListener('beforeRemove', (event) => {
+      if (leaving) return;
+      event.preventDefault();
+      const importsFinished = restoreHandoffGate.close();
+      void (async () => {
+        await importsFinished;
+        const state = await AsyncStorage.getItem('moodpixels_onboarding');
+        if (state?.startsWith('handoff:backup:')) {
+          await finishFreshMoodSetup();
+          await AsyncStorage.setItem('moodpixels_onboarding', 'complete');
+        }
+        leaving = true;
+        navigation.dispatch(event.data.action);
+      })().catch((error) => {
+        console.error('Could not finish restore setup', error);
+        toast.error('Could not finish setup. Please try again.');
+      });
+    });
+    return () => { unsubscribeBlur(); unsubscribeRemove(); };
+  }, [navigation, toast]);
 
   const entryCount = loggedDays?.length ?? 0;
   const nudge = backupNudge({ lastBackupAt, entryCount });
@@ -147,39 +178,19 @@ export default function BackupScreen() {
       if (!confirmed) return;
     }
 
-    let addedMoods = 0;
-    db.transaction((tx) => {
-      // Moods first: day_entry_moods.mood_id is a foreign key to them, and
-      // foreign keys are now enforced (see db/db.ts).
-      for (const mood of backup.moods) {
-        addedMoods += tx
-          .insert(moodDefinitions)
-          .values(mood)
-          .onConflictDoNothing()
-          .run().changes;
-      }
-      for (const entry of newEntries) {
-        tx
-          .insert(dayEntries)
-          .values(entry)
-          .onConflictDoNothing()
-          .run();
-      }
-      for (const em of newEntryMoods) {
-        tx
-          .insert(dayEntryMoods)
-          .values(em)
-          .onConflictDoNothing()
-          .run();
-      }
-    });
+    const state = await AsyncStorage.getItem('moodpixels_onboarding');
+    const { addedMoods, addedEntries } = restoreBackupRows(backup.moods, newEntries, newEntryMoods,
+      state?.startsWith('handoff:backup:') ? SEED_VERSION : undefined);
 
     toast.success(
-      `Imported ${newEntries.length} ${newEntries.length === 1 ? 'day' : 'days'} and ${addedMoods} new moods`,
+      `Imported ${addedEntries} ${addedEntries === 1 ? 'day' : 'days'} and ${addedMoods} new moods`,
     );
   };
 
   const importData = async () => {
+    const release = restoreHandoffGate.beginImport();
+    if (!release) return;
+    setImporting(true);
     try {
       const result = await runExternalFlow(() =>
         DocumentPicker.getDocumentAsync({
@@ -189,7 +200,6 @@ export default function BackupScreen() {
       );
       if (result.canceled || !result.assets?.length) return;
 
-      setImporting(true);
       const file = new File(result.assets[0].uri);
       if (file.size > 5 * 1024 * 1024) {
         toast.error('That backup is too large to import safely');
@@ -222,11 +232,14 @@ export default function BackupScreen() {
       toast.error('Import failed — nothing was changed');
     } finally {
       setImporting(false);
+      release();
     }
   };
 
   const executeDecryptedImport = async () => {
     if (!pendingEncryptedBackup) return;
+    const release = restoreHandoffGate.beginImport();
+    if (!release) return;
     setImporting(true);
     try {
       const dec = await decryptBackupAsync(pendingEncryptedBackup, importPassphrase);
@@ -249,6 +262,7 @@ export default function BackupScreen() {
       toast.error('Could not decrypt backup');
     } finally {
       setImporting(false);
+      release();
     }
   };
 
@@ -257,7 +271,7 @@ export default function BackupScreen() {
 
   return (
     <Screen scroll>
-      <ScreenHeader title="Backup &amp; restore" compact onBack={() => router.back()} />
+      <ScreenHeader title="Backup &amp; restore" compact onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
       <View className="px-screen">
         <Card className="items-center px-5 py-6">
           <View className="w-14 h-14 rounded-full bg-accentSoft items-center justify-center mb-3">

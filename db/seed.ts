@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { eq, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { db } from './db';
-import { moodDefinitions } from './schema';
+import { moodDefinitions, restoreState } from './schema';
 import { moodColors, labelToEmotion } from '../components/MoodFace';
 import type { EmotionName } from '../components/MoodFace';
 import { DEFAULT_MOODS } from './defaultMoods';
@@ -34,7 +34,9 @@ const SEED_VERSION_KEY = 'moodpixels_seed_version';
  * Guards the one-time pass that infers which built-ins were already edited,
  * for installs that predate `is_user_modified`.
  */
-const MODIFIED_BACKFILL_KEY = 'moodpixels_modified_backfill';
+// Version the marker so installations processed by the older, narrower
+// inference still receive the conservative rename/unknown-emotion pass.
+const MODIFIED_BACKFILL_KEY = 'moodpixels_modified_backfill_v2';
 
 /**
  * Bump when DEFAULT_MOODS changes in a way existing installs should pick up.
@@ -55,17 +57,17 @@ export const SEED_VERSION = 4;
  * every edit made before it is unrecorded — and the next SEED_VERSION bump
  * would revert them, which is the whole problem this flag exists to stop.
  *
- * Two signals, both unambiguous because the seed itself is deterministic:
+ * Protect ambiguous rows as well as rows with clear evidence of edits:
  *
  *  - a colour that is not the one the emotion's palette specifies. The seed
  *    always writes `moodColors[emotion]`, so any difference is the user's.
+ *  - a missing or unrecognised emotion, for which no color baseline is reliable.
  *  - an archived row that the seed would otherwise un-archive, i.e. one whose
  *    label still matches a canonical default. Archiving a built-in is a
  *    decision, not a colour, and it was being undone too.
  *
- * Labels are deliberately NOT compared: a default row may legitimately still
- * carry an old alias (`Amazing` for `excited`) that the seed is entitled to
- * rename.
+ * Unknown labels are also preserved as possible user renames; recognised
+ * aliases (such as `Amazing` for `excited`) remain eligible for seed updates.
  *
  * Runs once, before the version check, so it cannot be skipped by an install
  * that is already at the current SEED_VERSION.
@@ -145,6 +147,13 @@ export async function backfillValence(): Promise<number> {
 const norm = (v: string) => v.toLowerCase().trim();
 
 export async function syncDefaultMoods(): Promise<void> {
+  const restored = await db.select().from(restoreState).limit(1);
+  if (restored[0] && restored[0].seedVersion >= SEED_VERSION &&
+      (await db.select({ id: moodDefinitions.id }).from(moodDefinitions).limit(1)).length > 0) {
+    await AsyncStorage.setItem(MODIFIED_BACKFILL_KEY, '1');
+    await AsyncStorage.setItem(SEED_VERSION_KEY, String(restored[0].seedVersion));
+    return;
+  }
   // Before the version check: an install already at the current SEED_VERSION
   // still needs its pre-existing edits recognised, ahead of the NEXT bump.
   await backfillUserModifiedFlags();
@@ -161,7 +170,7 @@ export async function syncDefaultMoods(): Promise<void> {
   /** Default rows this sync accounted for — anything left over is stale. */
   const claimed = new Set<string>();
 
-  await db.transaction(async (tx) => {
+  db.transaction((tx) => {
     for (let i = 0; i < DEFAULT_MOODS.length; i++) {
       const mood = DEFAULT_MOODS[i];
       const names = [mood.label, ...(mood.aliases ?? [])].map(norm);
@@ -170,17 +179,17 @@ export async function syncDefaultMoods(): Promise<void> {
       if (match) {
         claimed.add(match.id);
 
-        await tx
+        tx
           .update(moodDefinitions)
           .set(defaultMoodUpdate(mood, match, i))
-          .where(eq(moodDefinitions.id, match.id));
+          .where(eq(moodDefinitions.id, match.id)).run();
         continue;
       }
 
       // Do not shadow a mood the user made themselves with the same name.
       if (customLabels.has(norm(mood.label))) continue;
 
-      await tx.insert(moodDefinitions).values({
+      tx.insert(moodDefinitions).values({
         id: uuidv4(),
         label: mood.label,
         colorHex: moodColors[mood.emotion],
@@ -190,13 +199,13 @@ export async function syncDefaultMoods(): Promise<void> {
         sortOrder: i,
         isDefault: true,
         isArchived: false,
-      });
+      }).run();
     }
 
     // Retire built-ins that are no longer part of the default set.
     for (const row of defaultRows) {
       if (!claimed.has(row.id) && shouldArchiveStaleDefault(row)) {
-        await tx.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, row.id));
+        tx.update(moodDefinitions).set({ isArchived: true }).where(eq(moodDefinitions.id, row.id)).run();
       }
     }
 
@@ -208,7 +217,7 @@ export async function syncDefaultMoods(): Promise<void> {
         | EmotionName
         | undefined;
       if (emotion) {
-        await tx.update(moodDefinitions).set({ emotion }).where(eq(moodDefinitions.id, row.id));
+        tx.update(moodDefinitions).set({ emotion }).where(eq(moodDefinitions.id, row.id)).run();
       }
     }
   });
@@ -225,4 +234,18 @@ export async function syncDefaultMoods(): Promise<void> {
 export async function countEntryMoodRows(): Promise<number> {
   const res = await db.get<{ c: number }>(sql`select count(*) as c from day_entry_moods`);
   return res?.c ?? 0;
+}
+
+/** Finish a fresh-install handoff without changing imported mood identities.
+ * The database, not AsyncStorage, is the recovery source after an import commit.
+ */
+export async function finishFreshMoodSetup(): Promise<void> {
+  const restored = await db.select().from(restoreState).limit(1);
+  const existing = await db.select({ id: moodDefinitions.id }).from(moodDefinitions).limit(1);
+  if (restored.length > 0 || existing.length === 0) {
+    await syncDefaultMoods();
+  } else {
+    await AsyncStorage.setItem(MODIFIED_BACKFILL_KEY, '1');
+    await AsyncStorage.setItem(SEED_VERSION_KEY, String(SEED_VERSION));
+  }
 }

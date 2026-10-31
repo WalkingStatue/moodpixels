@@ -89,6 +89,34 @@ describe('isValidDateKey', () => {
   });
 });
 
+describe('restore mood identity constraints', () => {
+  it('preserves distinct same-label built-ins and their separate logged references', () => {
+    const first = { ...MOOD, id: 'first' };
+    const second = { ...MOOD, id: 'second', colorHex: '#112233', isUserModified: true };
+    const raw = valid();
+    raw.moods = [first, second];
+    raw.entryMoods = [
+      { ...ENTRY_MOOD, moodId: first.id, loggedOrder: 0 },
+      { ...ENTRY_MOOD, moodId: second.id, loggedOrder: 1 },
+    ];
+
+    const { backup } = expectOk(parseBackup(raw));
+    expect(backup.moods).toEqual([first, second]);
+    expect(backup.entryMoods.map((entry) => entry.moodId)).toEqual(['first', 'second']);
+  });
+
+  it('preserves a custom mood even when its label matches a default', () => {
+    const custom = { ...MOOD, id: 'custom', isDefault: false };
+    const raw = valid();
+    raw.moods.push(custom);
+    raw.entryMoods.push({ ...ENTRY_MOOD, moodId: custom.id, loggedOrder: 1 });
+
+    const { backup } = expectOk(parseBackup(raw));
+    expect(backup.moods).toEqual([MOOD, custom]);
+    expect(backup.entryMoods.map((entry) => entry.moodId)).toEqual([MOOD.id, custom.id]);
+  });
+});
+
 describe('parseBackup — round trip', () => {
   it('accepts what buildBackup writes', () => {
     const written = buildBackup({ moods: [MOOD], entries: [ENTRY], entryMoods: [ENTRY_MOOD] });
@@ -114,14 +142,13 @@ describe('parseBackup — round trip', () => {
 });
 
 describe('parseBackup — backwards compatibility', () => {
-  it('reads a v2 mood with no isUserModified as unmodified', () => {
-    // Absent in v1/v2 backups, where false is the right reading — the same
-    // default a fresh row gets.
+  it('recognises a customised v2 mood with no isUserModified', () => {
+    // Legacy rows need the same customised-default inference as seed backfill.
     const { isUserModified, ...withoutFlag } = MOOD;
     const { backup } = expectOk(
       parseBackup({ ...valid(), version: 2, moods: [withoutFlag] }),
     );
-    expect(backup.moods[0].isUserModified).toBe(false);
+    expect(backup.moods[0].isUserModified).toBe(true);
   });
 
   it('preserves a customised built-in through a round trip', () => {
@@ -135,12 +162,12 @@ describe('parseBackup — backwards compatibility', () => {
     expect(backup.moods[0]).toEqual(customised);
   });
 
-  it('reads a v3 mood with no valence as neutral', () => {
+  it('backfills a v3 built-in with no valence', () => {
     const { valence, ...withoutValence } = MOOD;
     const { backup } = expectOk(
       parseBackup({ ...valid(), version: 3, moods: [withoutValence] }),
     );
-    expect(backup.moods[0].valence).toBe(0);
+    expect(backup.moods[0].valence).toBe(2);
   });
 
   it('preserves valence through a round trip', () => {
