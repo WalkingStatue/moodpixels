@@ -14,6 +14,7 @@ import {
   serializeTime,
   stepHour,
   stepMinute,
+  updateReminderTime,
 } from '../lib/reminder';
 
 jest.mock('expo-notifications', () => ({
@@ -29,6 +30,23 @@ jest.mock('expo-notifications', () => ({
 const REMINDER_IDENTIFIER = 'moodpixels-daily-reminder';
 
 const mocked = Notifications as jest.Mocked<typeof Notifications>;
+
+it('restores the previous schedule if changing time fails', async () => {
+  mocked.scheduleNotificationAsync.mockRejectedValueOnce(new Error('schedule failed')).mockResolvedValue(REMINDER_ID);
+  await AsyncStorage.setItem(ENABLED_KEY, 'true');
+  await AsyncStorage.setItem(TIME_KEY, '21:00');
+  await expect(updateReminderTime({ hour: 8, minute: 0 }, { hour: 21, minute: 0 }, true)).rejects.toThrow();
+  expect(await AsyncStorage.getItem(TIME_KEY)).toBe('21:00');
+  expect(await AsyncStorage.getItem(ENABLED_KEY)).toBe('true');
+  expect(mocked.scheduleNotificationAsync).toHaveBeenLastCalledWith(expect.objectContaining({ trigger: expect.objectContaining({ hour: 21 }) }));
+});
+
+it('turns the reminder off if both the new and previous schedules fail', async () => {
+  mocked.scheduleNotificationAsync.mockRejectedValueOnce(new Error('new')).mockRejectedValueOnce(new Error('old'));
+  await AsyncStorage.setItem(ENABLED_KEY, 'true');
+  await expect(updateReminderTime({ hour: 8, minute: 0 }, { hour: 21, minute: 0 }, true)).rejects.toThrow();
+  expect(await AsyncStorage.getItem(ENABLED_KEY)).toBe('false');
+});
 
 /** A scheduled-notification request as `getAllScheduledNotificationsAsync` returns it. */
 const scheduledRequest = (identifier: string) => ({ identifier }) as never;

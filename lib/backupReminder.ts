@@ -11,7 +11,8 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-export const LAST_BACKUP_KEY = 'moodpixels_last_backup_at';
+// Older timestamps represented share-sheet attempts, not confirmed saves.
+export const LAST_BACKUP_KEY = 'moodpixels_last_confirmed_backup_at';
 
 /** How long a backup stays fresh. */
 export const BACKUP_STALE_DAYS = 30;
@@ -35,7 +36,7 @@ export type NudgeReason =
 /**
  * Whether to show the backup reminder.
  *
- * @param lastBackupAt Epoch ms of the last export attempt, or `null`. The share sheet cannot confirm saving.
+ * @param lastBackupAt Epoch ms of the last user-confirmed saved backup, or `null`.
  * @param entryCount How many days are logged.
  */
 export function backupNudge({

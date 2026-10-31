@@ -6,6 +6,7 @@ jest.mock('../db/db', () => ({
     getAllSync: jest.fn(),
     runSync: jest.fn(),
     execSync: jest.fn(),
+    withTransactionSync: jest.fn((fn: () => void) => fn()),
   },
   db: {},
 }));
@@ -27,7 +28,7 @@ describe('dbHealth · sweepOrphanRows', () => {
     expect(expoDb.runSync).not.toHaveBeenCalled();
   });
 
-  it('deletes orphan rows found by foreign_key_check and returns count', () => {
+  it('quarantines orphan rows before deleting them and returns count', () => {
     (expoDb.getAllSync as jest.Mock).mockReturnValue([
       { rowid: 12 },
       { rowid: 45 },
@@ -37,7 +38,9 @@ describe('dbHealth · sweepOrphanRows', () => {
     const count = sweepOrphanRows();
 
     expect(count).toBe(3);
-    expect(expoDb.runSync).toHaveBeenCalledTimes(1);
+    expect(expoDb.runSync).toHaveBeenCalledTimes(2);
+    expect(expoDb.runSync).toHaveBeenNthCalledWith(1,
+      expect.stringContaining('INSERT OR IGNORE INTO orphaned_entry_moods'), [12, 45, 99]);
     expect(expoDb.runSync).toHaveBeenCalledWith(
       'DELETE FROM day_entry_moods WHERE rowid IN (?,?,?)',
       [12, 45, 99],
@@ -51,11 +54,11 @@ describe('dbHealth · sweepOrphanRows', () => {
     const count = sweepOrphanRows();
 
     expect(count).toBe(650);
-    expect(expoDb.runSync).toHaveBeenCalledTimes(2);
+    expect(expoDb.runSync).toHaveBeenCalledTimes(4);
 
     // First batch: 500 items
     expect((expoDb.runSync as jest.Mock).mock.calls[0][1]).toHaveLength(500);
     // Second batch: 150 items
-    expect((expoDb.runSync as jest.Mock).mock.calls[1][1]).toHaveLength(150);
+    expect((expoDb.runSync as jest.Mock).mock.calls[2][1]).toHaveLength(150);
   });
 });

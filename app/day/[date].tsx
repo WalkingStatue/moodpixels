@@ -77,7 +77,6 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
     db
       .select()
       .from(moodDefinitions)
-      .where(eq(moodDefinitions.isArchived, false))
       .orderBy(moodDefinitions.sortOrder),
   );
 
@@ -103,6 +102,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
   const [note, setNote] = useState('');
   const [hasExisting, setHasExisting] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   /** What was on disk when the sheet opened, for the dirty check. */
   const [initial, setInitial] = useState<{ moods: string[]; note: string }>({
     moods: [],
@@ -128,7 +128,10 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
       }
       setLoaded(true);
     }
-    loadExisting();
+    loadExisting().catch((error) => {
+      console.error('Could not load entry', error);
+      setLoadFailed(true);
+    });
   }, [date]);
 
   /**
@@ -266,7 +269,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
 
   // Memoised because `recentMoods` depends on it: a fresh `[]` on every
   // render would invalidate that memo every time.
-  const activeMoods = useMemo(() => moods ?? [], [moods]);
+  const activeMoods = useMemo(() => (moods ?? []).filter((mood) => !mood.isArchived || selectedMoods.includes(mood.id)), [moods, selectedMoods]);
 
   /** The pinned shortcut row, in most-used order. */
   const recentMoods = useMemo(() => {
@@ -277,7 +280,8 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
       .filter((mood): mood is (typeof activeMoods)[number] => !!mood);
   }, [usage, activeMoods]);
 
-  if (!moods) return <LoadingState />;
+  if (loadFailed) return <Screen><View className="flex-1 items-center justify-center px-8"><AppText variant="callout">Could not load this day</AppText><Button title="Go back" onPress={close} /></View></Screen>;
+  if (!moods || !loaded) return <LoadingState />;
 
   const emotionFor = (mood: (typeof activeMoods)[number]): EmotionName | undefined =>
     // `emotion` is authoritative; labelToEmotion covers custom labels the seed
@@ -288,7 +292,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
     const index = selectedMoods.indexOf(mood.id);
     return (
       <MoodPill
-        label={mood.label}
+        label={mood.isArchived ? `${mood.label} (archived)` : mood.label}
         emotion={emotionFor(mood)}
         emoji={mood.icon}
         colorHex={mood.colorHex}

@@ -109,6 +109,18 @@ const restoredMood = { id: 'backup-id', label: 'Restored', colorHex: '#123456', 
 const restoredEntry = { date: '2026-01-01', note: 'saved', createdAt: 'now', updatedAt: 'now' };
 const restoredLink = { dayEntryDate: restoredEntry.date, moodId: restoredMood.id, loggedOrder: 0 };
 
+it('recovers quarantined links from a backup without replacing an existing day', () => {
+  sqlite.exec(`CREATE TABLE day_entries (date TEXT PRIMARY KEY, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE day_entry_moods (day_entry_date TEXT NOT NULL, mood_id TEXT NOT NULL, logged_order INTEGER NOT NULL, PRIMARY KEY(day_entry_date, mood_id));
+    CREATE TABLE orphaned_entry_moods (day_entry_date TEXT NOT NULL, mood_id TEXT NOT NULL, logged_order INTEGER NOT NULL, PRIMARY KEY(day_entry_date, mood_id));
+    INSERT INTO day_entries VALUES ('2026-01-01', 'current note', 'now', 'now');
+    INSERT INTO orphaned_entry_moods VALUES ('2026-01-01', 'backup-id', 3);`);
+  restoreBackupRows([restoredMood], [], [restoredLink]);
+  expect(sqlite.prepare('SELECT note FROM day_entries').get()?.note).toBe('current note');
+  expect(sqlite.prepare('SELECT mood_id, logged_order FROM day_entry_moods').all()).toEqual([{ mood_id: 'backup-id', logged_order: 3 }]);
+  expect(sqlite.prepare('SELECT * FROM orphaned_entry_moods').all()).toHaveLength(0);
+});
+
 it('does not add restored mood links to a day created after preview', () => {
   sqlite.exec(`CREATE TABLE day_entries (date TEXT PRIMARY KEY, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
     CREATE TABLE day_entry_moods (day_entry_date TEXT NOT NULL, mood_id TEXT NOT NULL, logged_order INTEGER NOT NULL, PRIMARY KEY(day_entry_date, mood_id));
@@ -116,6 +128,27 @@ it('does not add restored mood links to a day created after preview', () => {
     INSERT INTO day_entry_moods VALUES ('2026-01-01', 'existing', 0);`);
   restoreBackupRows([restoredMood], [restoredEntry], [restoredLink]);
   expect(sqlite.prepare('SELECT note FROM day_entries').get()?.note).toBe('existing');
+  expect(sqlite.prepare('SELECT mood_id FROM day_entry_moods').all()).toEqual([{ mood_id: 'existing' }]);
+});
+
+it('replaces an existing day only when explicitly requested', () => {
+  sqlite.exec(`CREATE TABLE day_entries (date TEXT PRIMARY KEY, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE day_entry_moods (day_entry_date TEXT NOT NULL, mood_id TEXT NOT NULL, logged_order INTEGER NOT NULL, PRIMARY KEY(day_entry_date, mood_id));
+    INSERT INTO day_entries VALUES ('2026-01-01', 'current', 'now', 'now');
+    INSERT INTO day_entry_moods VALUES ('2026-01-01', 'existing', 0);`);
+  restoreBackupRows([restoredMood], [restoredEntry], [restoredLink], undefined, new Set(['2026-01-01']));
+  expect(sqlite.prepare('SELECT note FROM day_entries').get()?.note).toBe('saved');
+  expect(sqlite.prepare('SELECT mood_id FROM day_entry_moods').all()).toEqual([{ mood_id: 'backup-id' }]);
+});
+
+it('rolls back replacement if restoring a mood link fails', () => {
+  sqlite.exec(`CREATE TABLE day_entries (date TEXT PRIMARY KEY, note TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+    CREATE TABLE day_entry_moods (day_entry_date TEXT NOT NULL, mood_id TEXT NOT NULL, logged_order INTEGER NOT NULL, PRIMARY KEY(day_entry_date, mood_id));
+    INSERT INTO day_entries VALUES ('2026-01-01', 'current', 'now', 'now');
+    INSERT INTO day_entry_moods VALUES ('2026-01-01', 'existing', 0);
+    CREATE TRIGGER fail_link BEFORE INSERT ON day_entry_moods BEGIN SELECT RAISE(ABORT, 'injected'); END;`);
+  expect(() => restoreBackupRows([restoredMood], [restoredEntry], [restoredLink], undefined, new Set(['2026-01-01']))).toThrow();
+  expect(sqlite.prepare('SELECT note FROM day_entries').get()?.note).toBe('current');
   expect(sqlite.prepare('SELECT mood_id FROM day_entry_moods').all()).toEqual([{ mood_id: 'existing' }]);
 });
 
