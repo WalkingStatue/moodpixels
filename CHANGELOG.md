@@ -1,3 +1,10 @@
+# [0.2.0-preview.20](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.19...v0.2.0-preview.20) (2026-10-31)
+
+
+### Bug Fixes
+
+* recover partial releases and classify version-only changes ([b515692](https://github.com/WalkingStatue/moodpixels/commit/b51569230dbd47c93e996d6be990f376b78a64f5))
+
 # [0.2.0-preview.19](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.18...v0.2.0-preview.19) (2026-10-31)
 
 
