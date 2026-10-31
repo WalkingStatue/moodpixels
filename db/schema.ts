@@ -50,3 +50,9 @@ export const dayEntryMoods = sqliteTable('day_entry_moods', {
 }, (t) => ({
   pk: primaryKey({ columns: [t.dayEntryDate, t.moodId] }),
 }));
+
+/** Committed alongside a fresh-install restore, including an empty backup. */
+export const restoreState = sqliteTable('restore_state', {
+  id: integer('id').primaryKey(),
+  seedVersion: integer('seed_version').notNull(),
+});

@@ -135,6 +135,27 @@ export async function scheduleReminder(time: ReminderTime): Promise<void> {
   });
 }
 
+/** Change an enabled reminder without silently leaving a stale enabled setting. */
+export async function updateReminderTime(time: ReminderTime, previous: ReminderTime, enabled: boolean): Promise<void> {
+  if (!enabled) {
+    await saveReminderTime(time);
+    return;
+  }
+  try {
+    await scheduleReminder(time);
+    await saveReminderTime(time);
+  } catch (error) {
+    try {
+      await scheduleReminder(previous);
+      await saveReminderTime(previous);
+    } catch {
+      await saveReminderEnabled(false);
+      await cancelReminder();
+    }
+    throw error;
+  }
+}
+
 export async function cancelReminder(): Promise<void> {
   // Cancelling a notification that isn't scheduled is a no-op, but a hostile
   // OS state shouldn't take the caller down with it.
