@@ -20,10 +20,10 @@ import {
   format12h,
   loadReminderSettings,
   saveReminderEnabled,
-  saveReminderTime,
   scheduleReminder,
   stepHour,
   stepMinute,
+  updateReminderTime,
   type ReminderTime,
 } from '../../../lib/reminder';
 
@@ -137,14 +137,16 @@ export default function ReminderScreen() {
   const applyTime = async () => {
     setBusy(true);
     try {
-      await saveReminderTime(time);
-      if (enabled) await scheduleReminder(time);
+      const previous = await loadReminderSettings();
+      await updateReminderTime(time, previous.time, enabled);
       setDirty(false);
       toast.success(
         enabled ? `Reminder moved to ${format12h(time.hour, time.minute)}` : 'Time saved',
       );
     } catch (e) {
       console.error('Could not save the reminder time', e);
+      const saved = await loadReminderSettings().catch(() => null);
+      if (saved) { setEnabled(saved.enabled); setTime(saved.time); }
       toast.error('Could not save the time');
     } finally {
       setBusy(false);
@@ -165,7 +167,7 @@ export default function ReminderScreen() {
 
   return (
     <Screen scroll>
-      <ScreenHeader title="Reminder" compact onBack={() => router.back()} />
+      <ScreenHeader title="Reminder" compact onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
 
       <View className="px-screen">
         <Card className="items-center px-5 py-6">

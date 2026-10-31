@@ -34,18 +34,20 @@ export function canonicalDefaultNames(): Set<string> {
  * Whether a built-in row looks like one the user already customised, for
  * installs predating `is_user_modified`.
  *
- * Labels are deliberately NOT a signal: a default row may legitimately still
- * carry an old alias (`Amazing` for `excited`) that the seed is entitled to
- * rename.
+ * Known labels and aliases remain seed-owned; an unknown label is ambiguous
+ * and may be a user rename, so preserve it.
  */
 export function looksUserModified(row: SeedRow, canonical: Set<string>): boolean {
   if (!row.isDefault || row.isUserModified) return false;
+  if (!canonical.has(norm(row.label))) return true;
 
   // The seed always writes moodColors[emotion], so any difference is the user's.
-  const expected = row.emotion && row.emotion in moodColors
+  const expected = row.emotion && Object.prototype.hasOwnProperty.call(moodColors, row.emotion)
     ? moodColors[row.emotion as EmotionName]
     : null;
-  if (expected && norm(row.colorHex) !== norm(expected)) return true;
+  // Without a known emotion there is no reliable baseline; preserve the row
+  // rather than infer ownership from its label (which itself may be edited).
+  if (!expected || norm(row.colorHex) !== norm(expected)) return true;
 
   // An archived built-in the seed would otherwise un-archive. Archiving is a
   // decision, not a colour, and it was being undone too.

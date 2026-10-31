@@ -177,14 +177,13 @@ describe('looksUserModified', () => {
     );
   });
 
-  it('cannot judge a row with no emotion, and does not guess', () => {
-    // Pre-v2 rows. The emotion backfill handles those separately.
-    expect(looksUserModified(seeded({ emotion: null, colorHex: '#123456' }), canonical)).toBe(false);
+  it('protects a row with no emotion because its original color is ambiguous', () => {
+    expect(looksUserModified(seeded({ emotion: null, colorHex: '#123456' }), canonical)).toBe(true);
   });
 
-  it('ignores an unrecognised emotion rather than throwing', () => {
+  it('protects an unrecognised emotion rather than guessing', () => {
     expect(looksUserModified(seeded({ emotion: 'ecstatic', colorHex: '#123456' }), canonical)).toBe(
-      false,
+      true,
     );
   });
 });

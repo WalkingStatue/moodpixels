@@ -90,9 +90,14 @@ describe('storage', () => {
     expect(await loadLastBackupAt()).toBeNull();
   });
 
+  it('does not treat an older share-sheet attempt as a confirmed backup', async () => {
+    await AsyncStorage.setItem('moodpixels_last_backup_at', String(NOW));
+    expect(await loadLastBackupAt()).toBeNull();
+  });
+
   it('treats an unusable stored value as no backup', async () => {
     for (const bad of ['', 'yesterday', '0', '-5', 'NaN']) {
-      await AsyncStorage.setItem('moodpixels_last_backup_at', bad);
+      await AsyncStorage.setItem('moodpixels_last_confirmed_backup_at', bad);
       expect(await loadLastBackupAt()).toBeNull();
     }
   });

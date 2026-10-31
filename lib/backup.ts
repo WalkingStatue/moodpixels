@@ -6,6 +6,9 @@
  * to be caught, and it was previously trusted wholesale.
  */
 
+import { canonicalDefaultNames, defaultValenceFor, looksUserModified } from '../db/seedRules';
+import { moodColors, labelToEmotion } from '../components/MoodFace';
+
 export type BackupMood = {
   id: string;
   label: string;
@@ -59,11 +62,10 @@ export type Backup = {
  *  1 — the original shape: `{ moods, entries, entryMoods }`, no version field.
  *  2 — adds `version` and `exportedAt`. The row shape is unchanged, so a v1
  *      file still imports cleanly.
- *  3 — adds `isUserModified` to each mood. Absent in v1/v2 files, where it
- *      reads as false — the same default a fresh row gets.
- *  4 — adds `valence`. Absent in older files, where it reads as 0 (neutral),
- *      the same default the column takes. `syncDefaultMoods()` then backfills
- *      the built-ins on the next launch, so only custom moods stay neutral.
+ *  3 — adds `isUserModified` to each mood. When absent, legacy customised
+ *      built-ins are inferred using the same rules as the seed backfill.
+ *  4 — adds `valence`. When absent, known built-ins receive their default;
+ *      custom and unrecognised moods remain neutral.
  */
 export const BACKUP_VERSION = 4;
 
@@ -190,6 +192,7 @@ export function parseBackup(raw: unknown): ParseResult {
   // ── Moods ──────────────────────────────────────────────────────────────
   const cleanMoods: BackupMood[] = [];
   const moodIds = new Set<string>();
+  const canonical = canonicalDefaultNames();
 
   for (const [i, row] of moods.entries()) {
     if (!isRecord(row)) return { ok: false, error: `Mood ${i + 1} is not readable.` };
@@ -205,22 +208,20 @@ export function parseBackup(raw: unknown): ParseResult {
     if (isDefault === null || isArchived === null) {
       return { ok: false, error: `Mood “${row.label}” has unreadable flags.` };
     }
-    // Absent in v1/v2 backups, where false is the right reading.
+    // Older files omit the flag; infer it after validation below.
     const isUserModified = row.isUserModified === undefined ? false : asBool(row.isUserModified);
     if (isUserModified === null) {
       return { ok: false, error: `Mood “${row.label}” has unreadable flags.` };
     }
 
-    // Absent before v4, where neutral is the right reading. Out-of-range is
-    // rejected rather than clamped: a backup claiming valence 40 is not a
-    // backup this app wrote, and quietly reinterpreting it hides that.
+    // Reject out-of-range values rather than silently clamping them.
     if (row.valence !== undefined && (!isInt(row.valence) || row.valence < -2 || row.valence > 2)) {
       return { ok: false, error: `Mood “${row.label}” has an invalid feeling score.` };
     }
-    const valence = isInt(row.valence) ? row.valence : 0;
+    const valence = isInt(row.valence) ? row.valence : (isDefault ? defaultValenceFor(row.label) ?? 0 : 0);
 
     moodIds.add(row.id);
-    cleanMoods.push({
+    const mood: BackupMood = {
       id: row.id,
       label: row.label,
       colorHex: row.colorHex,
@@ -231,7 +232,18 @@ export function parseBackup(raw: unknown): ParseResult {
       isDefault,
       isArchived,
       isUserModified,
-    });
+    };
+    // Legacy custom moods stored their face in icon before emotion existed.
+    // Normalize on import because a fresh restore intentionally skips seeding.
+    if (!mood.isDefault && mood.emotion === null) {
+      mood.emotion = Object.prototype.hasOwnProperty.call(moodColors, mood.icon)
+        ? mood.icon
+        : labelToEmotion(mood.label) ?? null;
+    }
+    if (row.isUserModified === undefined && looksUserModified(mood, canonical)) {
+      mood.isUserModified = true;
+    }
+    cleanMoods.push(mood);
   }
 
   // ── Day entries ────────────────────────────────────────────────────────

@@ -26,6 +26,7 @@ import {
 import { pbkdf2Async } from '@noble/hashes/pbkdf2.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, hexToBytes } from '@noble/hashes/utils.js';
+import { MAX_BACKUP_FILE_BYTES } from './backupLimits';
 
 /**
  * Existing format's work factor, retained for compatibility and never reduced
@@ -196,7 +197,7 @@ export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
     && (value.envelopeVersion === 1 || value.envelopeVersion === 2)
     && Number.isInteger(value.iterations)
     && typeof value.ciphertext === 'string' && value.ciphertext.length > 0
-    && value.ciphertext.length <= 5 * 1024 * 1024 && value.ciphertext.length % 32 === 0
+    && value.ciphertext.length <= MAX_BACKUP_FILE_BYTES && value.ciphertext.length % 32 === 0
     && /^[a-fA-F0-9]+$/.test(value.ciphertext)
     && typeof value.mac === 'string' && /^[a-fA-F0-9]{64}$/.test(value.mac)
     && hex(value.salt, SALT_BYTES)

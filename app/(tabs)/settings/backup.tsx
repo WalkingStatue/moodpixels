@@ -1,5 +1,8 @@
 import { View, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useNavigation } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { finishFreshMoodSetup, SEED_VERSION } from '../../../db/seed';
+import { restoreBackupRows } from '../../../db/restore';
 import * as Sharing from 'expo-sharing';
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
@@ -16,6 +19,7 @@ import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { useToast } from '../../../components/Toast';
 import { buildBackup, backupFileName, parseBackup, previewRestore } from '../../../lib/backup';
+import { MAX_BACKUP_FILE_BYTES } from '../../../lib/backupLimits';
 import {
   encryptBackupAsync,
   decryptBackupAsync,
@@ -23,6 +27,7 @@ import {
   type EncryptedBackup,
 } from '../../../lib/backupCrypto';
 import { runExternalFlow } from '../../../lib/appLock';
+import { restoreHandoffGate } from '../../../lib/restoreHandoffGate';
 import {
   BACKUP_STALE_DAYS,
   backupNudge,
@@ -35,6 +40,7 @@ import { useEffect, useState } from 'react';
 
 export default function BackupScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const [exporting, setExporting] = useState(false);
@@ -50,6 +56,7 @@ export default function BackupScreen() {
   // Import passphrase modal state
   const [showImportModal, setShowImportModal] = useState(false);
   const [importPassphrase, setImportPassphrase] = useState('');
+  const [importError, setImportError] = useState<string | null>(null);
   const [pendingEncryptedBackup, setPendingEncryptedBackup] = useState<EncryptedBackup | null>(null);
 
   const { data: loggedDays } = useLiveQuery(db.select({ date: dayEntries.date }).from(dayEntries));
@@ -57,6 +64,32 @@ export default function BackupScreen() {
   useEffect(() => {
     loadLastBackupAt().then(setLastBackupAt);
   }, []);
+
+  // Keep the persisted backup handoff until leaving, so a crash after the
+  // SQLite commit cannot cause startup seeding to replace restored identities.
+  useEffect(() => {
+    let leaving = false;
+    const unsubscribeBlur = navigation.addListener('blur', () => { void restoreHandoffGate.close(); });
+    const unsubscribeRemove = navigation.addListener('beforeRemove', (event) => {
+      if (leaving) return;
+      event.preventDefault();
+      const importsFinished = restoreHandoffGate.close();
+      void (async () => {
+        await importsFinished;
+        const state = await AsyncStorage.getItem('moodpixels_onboarding');
+        if (state?.startsWith('handoff:backup:')) {
+          await finishFreshMoodSetup();
+          await AsyncStorage.setItem('moodpixels_onboarding', 'complete');
+        }
+        leaving = true;
+        navigation.dispatch(event.data.action);
+      })().catch((error) => {
+        console.error('Could not finish restore setup', error);
+        toast.error('Could not finish setup. Please try again.');
+      });
+    });
+    return () => { unsubscribeBlur(); unsubscribeRemove(); };
+  }, [navigation, toast]);
 
   const entryCount = loggedDays?.length ?? 0;
   const nudge = backupNudge({ lastBackupAt, entryCount });
@@ -72,6 +105,12 @@ export default function BackupScreen() {
         entryMoods: await db.select().from(dayEntryMoods),
       });
 
+      const validated = parseBackup(backup);
+      if (!validated.ok) {
+        toast.error(`Cannot export a restorable backup: ${validated.error}`);
+        return;
+      }
+
       // Dated filename so successive exports sit side by side in the user's
       // file manager instead of silently replacing one another.
       const file = new File(Paths.document, backupFileName());
@@ -83,6 +122,12 @@ export default function BackupScreen() {
         file.write(JSON.stringify(envelope, null, 2));
       } else {
         file.write(rawJson);
+      }
+
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
+        file.delete();
+        toast.error(passphrase ? 'This backup is too large to restore. Try exporting without encryption.' : 'This backup is too large for the current restore limit.');
+        return;
       }
 
       if (!(await Sharing.isAvailableAsync())) {
@@ -99,13 +144,21 @@ export default function BackupScreen() {
         }),
       );
 
-      // Recorded after the share sheet closes. Sharing.shareAsync does not tell
-      // us whether the user actually saved the file, so this marks "you were
-      // given the chance", which is the most the API supports — better than
-      // nagging someone who just exported.
-      const now = Date.now();
-      await recordBackup(now);
-      setLastBackupAt(now);
+      // The share sheet cannot tell us whether the file was saved.
+      const saved = await new Promise<boolean>((resolve) => Alert.alert(
+        'Did you save your backup?',
+        'Confirm only if you saved a copy outside MoodPixels.',
+        [
+          { text: 'Not yet', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Yes, I saved it', onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ));
+      if (saved) {
+        const now = Date.now();
+        await recordBackup(now);
+        setLastBackupAt(now);
+      }
     } catch (e) {
       console.error('Export failed', e);
       toast.error('Export failed');
@@ -128,58 +181,44 @@ export default function BackupScreen() {
       (await db.select({ date: dayEntries.date }).from(dayEntries)).map((entry) => entry.date),
     );
     const preview = previewRestore(backup, existingDates);
-    const newEntries = backup.entries.filter((entry) => !existingDates.has(entry.date));
     const skippedDates = new Set(preview.conflictingDates);
-    const newEntryMoods = backup.entryMoods.filter((entryMood) => !skippedDates.has(entryMood.dayEntryDate));
 
-    {
-      const confirmed = await new Promise<boolean>((resolve) => {
+    const action = await new Promise<'cancel' | 'new' | 'replace'>((resolve) => {
         Alert.alert(
           'Review restore',
-          `${preview.newDates.length} new days will be imported. ${skippedDates.size} existing day${skippedDates.size === 1 ? '' : 's'} will be kept unchanged. Existing mood definitions will also be kept; missing moods will be added.`,
+          `${preview.newDates.length} new days can be imported. ${skippedDates.size} existing day${skippedDates.size === 1 ? '' : 's'} can be kept or replaced. Existing mood definitions will be kept; missing moods will be added.`,
           [
-            { text: 'Cancel', style: 'cancel', onPress: () => resolve(false) },
-            { text: 'Import new days', onPress: () => resolve(true) },
+            { text: 'Cancel', style: 'cancel', onPress: () => resolve('cancel') },
+            { text: 'Import new days', onPress: () => resolve('new') },
+            ...(skippedDates.size ? [{ text: 'Restore existing days', onPress: () => resolve('replace' as const) }] : []),
           ],
-          { cancelable: true, onDismiss: () => resolve(false) },
+          { cancelable: true, onDismiss: () => resolve('cancel') },
         );
-      });
+    });
+    if (action === 'cancel') return;
+    if (action === 'replace') {
+      const confirmed = await new Promise<boolean>((resolve) => Alert.alert(
+        'Replace existing days?',
+        `This replaces notes and moods for ${skippedDates.size} existing day${skippedDates.size === 1 ? '' : 's'} with the backup. Current changes to those days will be lost.`,
+        [{ text: 'Cancel', style: 'cancel', onPress: () => resolve(false) }, { text: 'Replace days', style: 'destructive', onPress: () => resolve(true) }],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ));
       if (!confirmed) return;
     }
 
-    let addedMoods = 0;
-    db.transaction((tx) => {
-      // Moods first: day_entry_moods.mood_id is a foreign key to them, and
-      // foreign keys are now enforced (see db/db.ts).
-      for (const mood of backup.moods) {
-        addedMoods += tx
-          .insert(moodDefinitions)
-          .values(mood)
-          .onConflictDoNothing()
-          .run().changes;
-      }
-      for (const entry of newEntries) {
-        tx
-          .insert(dayEntries)
-          .values(entry)
-          .onConflictDoNothing()
-          .run();
-      }
-      for (const em of newEntryMoods) {
-        tx
-          .insert(dayEntryMoods)
-          .values(em)
-          .onConflictDoNothing()
-          .run();
-      }
-    });
+    const state = await AsyncStorage.getItem('moodpixels_onboarding');
+    const { addedMoods, addedEntries } = restoreBackupRows(backup.moods, backup.entries, backup.entryMoods,
+      state?.startsWith('handoff:backup:') ? SEED_VERSION : undefined, action === 'replace' ? skippedDates : new Set());
 
     toast.success(
-      `Imported ${newEntries.length} ${newEntries.length === 1 ? 'day' : 'days'} and ${addedMoods} new moods`,
+      `Restored ${addedEntries} ${addedEntries === 1 ? 'day' : 'days'} and ${addedMoods} new moods`,
     );
   };
 
   const importData = async () => {
+    const release = restoreHandoffGate.beginImport();
+    if (!release) return;
+    setImporting(true);
     try {
       const result = await runExternalFlow(() =>
         DocumentPicker.getDocumentAsync({
@@ -189,14 +228,13 @@ export default function BackupScreen() {
       );
       if (result.canceled || !result.assets?.length) return;
 
-      setImporting(true);
       const file = new File(result.assets[0].uri);
-      if (file.size > 5 * 1024 * 1024) {
+      if (file.size > MAX_BACKUP_FILE_BYTES) {
         toast.error('That backup is too large to import safely');
         return;
       }
       const text = await file.text();
-      if (text.length > 5 * 1024 * 1024) {
+      if (text.length > MAX_BACKUP_FILE_BYTES) {
         toast.error('That backup is too large to import safely');
         return;
       }
@@ -212,6 +250,7 @@ export default function BackupScreen() {
       if (isEncryptedBackup(raw)) {
         setPendingEncryptedBackup(raw);
         setImportPassphrase('');
+        setImportError(null);
         setShowImportModal(true);
         return;
       }
@@ -222,16 +261,20 @@ export default function BackupScreen() {
       toast.error('Import failed — nothing was changed');
     } finally {
       setImporting(false);
+      release();
     }
   };
 
   const executeDecryptedImport = async () => {
     if (!pendingEncryptedBackup) return;
+    const release = restoreHandoffGate.beginImport();
+    if (!release) return;
     setImporting(true);
+    setImportError(null);
     try {
       const dec = await decryptBackupAsync(pendingEncryptedBackup, importPassphrase);
       if (!dec.ok) {
-        toast.error(dec.error);
+        setImportError(dec.error);
         return;
       }
       setShowImportModal(false);
@@ -246,9 +289,10 @@ export default function BackupScreen() {
       await applyBackup(parsedJson);
     } catch (e) {
       console.error('Decryption failed', e);
-      toast.error('Could not decrypt backup');
+      setImportError('Could not decrypt backup');
     } finally {
       setImporting(false);
+      release();
     }
   };
 
@@ -257,7 +301,7 @@ export default function BackupScreen() {
 
   return (
     <Screen scroll>
-      <ScreenHeader title="Backup &amp; restore" compact onBack={() => router.back()} />
+      <ScreenHeader title="Backup &amp; restore" compact onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
       <View className="px-screen">
         <Card className="items-center px-5 py-6">
           <View className="w-14 h-14 rounded-full bg-accentSoft items-center justify-center mb-3">
@@ -280,13 +324,13 @@ export default function BackupScreen() {
               <AppText variant="caption" color="text-textMuted" className="mt-0.5">
                 {nudge === 'never'
                   ? `${entryCount} days logged. Export a copy and check that you saved it outside this app.`
-                  : `Last export attempted ${sinceDays} days ago. Save a fresh copy somewhere you can find it.`}
+                  : `Last confirmed backup was ${sinceDays} days ago. Save a fresh copy somewhere you can find it.`}
               </AppText>
             </View>
           </Card>
         ) : sinceDays !== null ? (
           <AppText variant="caption" color="text-textFaint" className="mt-4 text-center">
-            Last export attempted {sinceDays === 0 ? 'today' : `${sinceDays} days ago`}. Check that you saved the file; closing the share sheet does not confirm a saved backup.
+            Last confirmed backup {sinceDays === 0 ? 'today' : `${sinceDays} days ago`}.
           </AppText>
         ) : null}
 
@@ -462,7 +506,7 @@ export default function BackupScreen() {
 
             <TextInput
               value={importPassphrase}
-              onChangeText={setImportPassphrase}
+              onChangeText={(value) => { setImportPassphrase(value); setImportError(null); }}
               placeholder="Enter passphrase"
               placeholderTextColor={colors.textFaint}
               secureTextEntry
@@ -473,6 +517,8 @@ export default function BackupScreen() {
               style={{ fontFamily: 'Inter_400Regular' }}
               accessibilityLabel="Passphrase"
             />
+
+            {importError ? <AppText variant="caption" color="text-danger" className="mb-3">{importError}</AppText> : null}
 
             <View className="flex-row gap-3">
               <View className="flex-1">
@@ -488,7 +534,7 @@ export default function BackupScreen() {
               </View>
               <View className="flex-1">
                 <Button
-                  title="Decrypt &amp; Restore"
+                  title="Decrypt"
                   variant="primary"
                   fullWidth
                   disabled={!importPassphrase}
