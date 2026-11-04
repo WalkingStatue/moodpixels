@@ -1,3 +1,14 @@
+# [0.2.0-preview.22](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.21...v0.2.0-preview.22) (2026-11-04)
+
+
+### Bug Fixes
+
+* anchor onboarding actions for varied screens ([894e231](https://github.com/WalkingStatue/moodpixels/commit/894e23156d642f8a966ca9d508c935bb51243f38))
+* exclude Kotlin daemon state from runtime fingerprints ([071ae31](https://github.com/WalkingStatue/moodpixels/commit/071ae31d18c5a1d879233063ee441a59de8472a9))
+* rebuild when fingerprint checkout inputs change ([5ae2b65](https://github.com/WalkingStatue/moodpixels/commit/5ae2b65632a82f7860155348d15834733d19622e))
+* verify embedded runtime before distributing Android builds ([c8bb607](https://github.com/WalkingStatue/moodpixels/commit/c8bb607e494d89611437eb282a40973cda57f96e))
+* wait for root navigator before onboarding handoff ([2dc33d1](https://github.com/WalkingStatue/moodpixels/commit/2dc33d17f801eea1b357ca79c03ad0bda08e5734))
+
 # [0.2.0-preview.21](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.20...v0.2.0-preview.21) (2026-11-04)
 
 
