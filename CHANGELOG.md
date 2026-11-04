@@ -1,3 +1,10 @@
+# [0.2.0-preview.23](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.22...v0.2.0-preview.23) (2026-11-04)
+
+
+### Bug Fixes
+
+* normalize masked-view manifest during runtime hashing ([fb64c47](https://github.com/WalkingStatue/moodpixels/commit/fb64c477a1dc97844b8d2707219b98687043987e))
+
 # [0.2.0-preview.22](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.21...v0.2.0-preview.22) (2026-11-04)
 
 
