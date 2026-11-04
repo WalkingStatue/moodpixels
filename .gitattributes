@@ -1,0 +1,4 @@
+# Fingerprint hashes these files as bytes. Keep checkout/upload inputs identical
+# on Windows development machines and Linux build/update workers.
+.gitignore text eol=lf
+eas.json text eol=lf

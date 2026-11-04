@@ -37,7 +37,7 @@ function aaptPath() {
 }
 
 function validateBaseline(identity, channel, actualSha256, embeddedRuntime, embeddedChannel) {
-  if (!['preview', 'production'].includes(channel) || identity.channel !== channel || embeddedChannel !== channel) {
+  if (!['preview', 'staging', 'production'].includes(channel) || identity.channel !== channel || embeddedChannel !== channel) {
     throw new Error('APK identity does not match the target release channel.');
   }
   if (!/^[a-f0-9]{64}$/.test(actualSha256) || identity.apkSha256 !== actualSha256) {
@@ -48,20 +48,26 @@ function validateBaseline(identity, channel, actualSha256, embeddedRuntime, embe
 
 function main() {
   const [mode, ...args] = process.argv.slice(2);
-  if (mode === 'baseline') {
-    const [apkPath, identityPath, channel] = args;
+  if (mode === 'baseline' || mode === 'verify-build') {
+    const [apkPath, identityPath, channel, fingerprintPath] = args;
     if (!apkPath || !identityPath || !channel) throw new Error('Usage: ota-runtime-guard.js baseline <apk> <identity> <channel>');
     const identity = JSON.parse(fs.readFileSync(identityPath, 'utf8'));
     const sha = createHash('sha256').update(fs.readFileSync(apkPath)).digest('hex');
     const runtime = execFileSync('python3', ['-c', 'import sys,zipfile; sys.stdout.buffer.write(zipfile.ZipFile(sys.argv[1]).read("assets/fingerprint"))', apkPath], { encoding: 'utf8' });
     const manifest = execFileSync(aaptPath(), ['dump', 'xmltree', apkPath, 'AndroidManifest.xml'], { encoding: 'utf8' });
-    console.log(validateBaseline(identity, channel, sha, runtime, parseManifestChannel(manifest)));
+    const actual = validateBaseline(identity, channel, sha, runtime, parseManifestChannel(manifest));
+    if (mode === 'verify-build') {
+      if (!fingerprintPath) throw new Error('A pre-compilation runtime snapshot is required.');
+      const expected = JSON.parse(fs.readFileSync(fingerprintPath, 'utf8')).runtimeVersion;
+      validateRuntime(expected, actual);
+    }
+    console.log(actual);
   } else if (mode === 'verify') {
     const output = execFileSync(process.execPath, [require.resolve('expo-updates/bin/cli.js'), 'runtimeversion:resolve', '--platform', 'android', '--workflow', 'managed'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
     const actual = JSON.parse(output).runtimeVersion;
     console.log(`Verified Android OTA runtime ${validateRuntime(process.env.EXPECTED_OTA_RUNTIME, actual)}.`);
   } else {
-    throw new Error('Expected baseline or verify mode.');
+    throw new Error('Expected baseline, verify-build, or verify mode.');
   }
 }
 
