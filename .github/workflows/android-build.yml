@@ -101,6 +101,11 @@ jobs:
       - name: Configure release signing
         run: node scripts/configure-android-signing.js
 
+      # Resolve on the clean project, as an OTA worker does. Compilation must
+      # not change the fingerprint that is embedded in the delivered APK.
+      - name: Snapshot Android runtime before compilation
+        run: node node_modules/expo-updates/bin/cli.js runtimeversion:resolve --platform android --workflow managed > "$RUNNER_TEMP/android-runtime.json"
+
       - name: Build signed release APK
         working-directory: android
         # Keep the clean CI build within the runner's memory budget. Android
@@ -120,6 +125,10 @@ jobs:
           node scripts/write-build-identity.js \
             android/app/build/outputs/apk/release/app-release.apk \
             android/app/build/outputs/apk/release/moodpixels-build-identity.json
+          node scripts/ota-runtime-guard.js verify-build \
+            android/app/build/outputs/apk/release/app-release.apk \
+            android/app/build/outputs/apk/release/moodpixels-build-identity.json \
+            "$APP_UPDATE_CHANNEL" "$RUNNER_TEMP/android-runtime.json"
 
       - name: Build signed Play bundle
         if: inputs.build_bundle
