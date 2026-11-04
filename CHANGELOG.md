@@ -1,3 +1,11 @@
+# [0.2.0-preview.21](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.20...v0.2.0-preview.21) (2026-11-04)
+
+
+### Bug Fixes
+
+* guard Android updates by delivered runtime ([a5625bc](https://github.com/WalkingStatue/moodpixels/commit/a5625bcfbaf7fadb1942b57011d74f9c4abbefd3))
+* verify preview release pipeline ([473587f](https://github.com/WalkingStatue/moodpixels/commit/473587ff59a7658d2910c56640dbc0f0c9986b14))
+
 # [0.2.0-preview.20](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.19...v0.2.0-preview.20) (2026-10-31)
 
 
