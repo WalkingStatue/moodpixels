@@ -43,3 +43,14 @@ it.each([
   expect(complete).toHaveBeenCalledWith(destination);
   renderer.act(() => tree.unmount());
 });
+
+it.each([false, true])('preserves skip with privacy page shown: %s', async (privacyPage) => {
+  jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(true);
+  const complete = jest.fn();
+  let tree!: ReactTestRenderer;
+  await renderer.act(async () => { tree = renderer.create(<OnboardingScreen onComplete={complete} />); });
+  if (privacyPage) renderer.act(() => tree.root.findByProps({ title: 'Continue' }).props.onPress());
+  renderer.act(() => tree.root.findByProps({ title: 'Skip onboarding' }).props.onPress());
+  expect(complete).toHaveBeenCalledWith('home');
+  renderer.act(() => tree.unmount());
+});
