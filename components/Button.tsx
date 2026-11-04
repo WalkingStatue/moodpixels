@@ -16,6 +16,7 @@ type Props = {
   disabled?: boolean;
   loading?: boolean;
   fullWidth?: boolean;
+  adaptiveHeight?: boolean;
 };
 
 const CONTAINER: Record<Variant, string> = {
@@ -43,6 +44,7 @@ export function Button({
   disabled = false,
   loading = false,
   fullWidth = false,
+  adaptiveHeight = false,
 }: Props) {
   const colors = useThemeColors();
 
@@ -55,7 +57,9 @@ export function Button({
           ? colors.accent
           : colors.text;
 
-  const height = size === 'lg' ? 'h-14' : 'h-12';
+  const height = adaptiveHeight
+    ? size === 'lg' ? 'min-h-14 py-3' : 'min-h-12 py-3'
+    : size === 'lg' ? 'h-14' : 'h-12';
 
   return (
     <PressableScale
@@ -69,13 +73,13 @@ export function Button({
       {loading ? (
         <ActivityIndicator color={iconColor} />
       ) : (
-        <View className="flex-row items-center justify-center">
+        <View className={`flex-row items-center justify-center ${adaptiveHeight ? 'shrink' : ''}`}>
           {leftIcon ? (
             <View className="mr-2">
               <IconSymbol name={leftIcon} size={18} color={iconColor} />
             </View>
           ) : null}
-          <AppText variant="callout" color={LABEL[variant]}>
+          <AppText variant="callout" color={LABEL[variant]} className={adaptiveHeight ? 'shrink' : undefined}>
             {title}
           </AppText>
         </View>
