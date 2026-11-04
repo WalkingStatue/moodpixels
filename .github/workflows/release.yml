@@ -125,12 +125,49 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
-      # Step 4: JS-only changes → publish an OTA update through EAS Update.
+      # Compare against an actual delivered APK, not the previous release tag.
+      - name: Read delivered Android runtime
+        id: ota_baseline
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ steps.env_vars.outputs.channel }}
+          RELEASE_TAG: v${{ steps.semantic_release.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG=$(node scripts/find-ota-baseline.js "$RELEASE_CHANNEL" "$RELEASE_TAG")
+          mkdir -p "$RUNNER_TEMP/ota-baseline"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/ota-baseline" \
+            --pattern app-release.apk --pattern moodpixels-build-identity.json
+          RUNTIME=$(node scripts/ota-runtime-guard.js baseline \
+            "$RUNNER_TEMP/ota-baseline/app-release.apk" \
+            "$RUNNER_TEMP/ota-baseline/moodpixels-build-identity.json" "$RELEASE_CHANNEL")
+          echo "runtime=$RUNTIME" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "OTA baseline: $TAG ($RUNTIME)"
+
+      # The EAS before_update hook resolves its own runtime and fails closed on mismatch.
       - name: Trigger EAS Update Workflow
         if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
-        run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.update_workflow }} -F message="v${{ steps.semantic_release.outputs.version }}"
+        run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.update_workflow }} --wait -F message="v${{ steps.semantic_release.outputs.version }}" -F expected_runtime="${{ steps.ota_baseline.outputs.runtime }}"
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+      # This records a successful awaited workflow, not device delivery. If the
+      # upload fails, later OTAs block until an operator investigates the run and
+      # restores evidence, or a newer verified native release supersedes it.
+      - name: Record completed OTA workflow
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: v${{ steps.semantic_release.outputs.version }}
+          RELEASE_CHANNEL: ${{ steps.env_vars.outputs.channel }}
+          BASELINE_TAG: ${{ steps.ota_baseline.outputs.tag }}
+          BASELINE_RUNTIME: ${{ steps.ota_baseline.outputs.runtime }}
+        run: |
+          set -euo pipefail
+          node -e 'const fs = require("node:fs"); fs.writeFileSync(process.argv[1], JSON.stringify({schemaVersion: 1, releaseTag: process.env.RELEASE_TAG, channel: process.env.RELEASE_CHANNEL, baselineTag: process.env.BASELINE_TAG, runtime: process.env.BASELINE_RUNTIME}) + "\n")' "$RUNNER_TEMP/moodpixels-ota-completed.json"
+          gh release upload "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" "$RUNNER_TEMP/moodpixels-ota-completed.json"
 
       # Step 5: Job summary
       - name: Summary
@@ -148,7 +185,7 @@ jobs:
           if [[ "${{ steps.change_type.outputs.is_native }}" == "true" ]]; then
             echo "**Action**: Triggered the GitHub Actions Android APK build. Test an in-place upgrade before distribution; do not uninstall the existing app." >> $GITHUB_STEP_SUMMARY
           else
-            echo "**Action**: Triggered EAS Update Workflow (\`${{ steps.env_vars.outputs.update_workflow }}\`). OTA update is processing — no reinstall needed." >> $GITHUB_STEP_SUMMARY
+            echo "**Action**: EAS Update Workflow ${{ steps.env_vars.outputs.update_workflow }} completed after checking the delivered APK runtime." >> $GITHUB_STEP_SUMMARY
           fi
 
       - name: Summary (No Release)

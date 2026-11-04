@@ -3,6 +3,9 @@ name: Update preview
 on:
   workflow_dispatch:
     inputs:
+      expected_runtime:
+        type: string
+        required: true
       message:
         type: string
         required: false
@@ -14,7 +17,13 @@ jobs:
     type: update
     environment: preview
     env:
+      APP_VARIANT: production
+      ANDROID_VERSION_CODE: "1"
       APP_UPDATE_CHANNEL: preview
+      EXPECTED_OTA_RUNTIME: ${{ inputs.expected_runtime }}
+    hooks:
+      before_update:
+        - run: node scripts/ota-runtime-guard.js verify
     params:
       platform: android
       channel: preview

@@ -1,6 +1,30 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { matchesChannel, releaseRange, classifyFiles } = require('../detect-change-type');
+const fs = require('node:fs');
+const path = require('node:path');
+
+test('fingerprint skips version fields and preserves only the default script skip', () => {
+  const configPath = path.join(__dirname, '../../fingerprint.config.js');
+  assert.ok(fs.existsSync(configPath), 'fingerprint configuration must exist');
+  const { sourceSkips } = require(configPath);
+  assert.deepEqual(sourceSkips, ['ExpoConfigVersions', 'PackageJsonAndroidAndIosScriptsIfNotContainRun']);
+});
+
+for (const channel of ['preview', 'production']) {
+  test(`${channel} update requires runtime verification before publishing`, () => {
+    const yaml = require('yaml');
+    const workflow = yaml.parse(fs.readFileSync(path.join(__dirname, `../../.eas/workflows/update-${channel}.yml`), 'utf8'));
+    assert.deepEqual(workflow.on.workflow_dispatch.inputs.expected_runtime, { type: 'string', required: true });
+    const job = workflow.jobs.update;
+    assert.equal(job.env.APP_VARIANT, 'production');
+    assert.equal(String(job.env.ANDROID_VERSION_CODE), '1');
+    assert.equal(job.env.APP_UPDATE_CHANNEL, channel);
+    assert.equal(job.env.EXPECTED_OTA_RUNTIME, '${{ inputs.expected_runtime }}');
+    assert.equal(job.params.channel, channel);
+    assert.ok(job.hooks.before_update.some((step) => step.run === 'node scripts/ota-runtime-guard.js verify'));
+  });
+}
 
 test('preview and production tags never cross channels', () => {
   assert.equal(matchesChannel('v1.0.0', 'preview'), false);
@@ -24,7 +48,7 @@ test('missing history and first channel release cannot approve OTA', () => {
   assert.throws(() => releaseRange('preview', 'HEAD', () => { throw new Error('git failed'); }));
 });
 
-for (const file of ['assets/images/custom-launch.png', 'app.config.ts', 'android/build.gradle', 'eas.json']) {
+for (const file of ['assets/images/custom-launch.png', 'app.config.ts', 'android/build.gradle', 'eas.json', 'fingerprint.config.js']) {
   test(`${file} requires a native build`, () => assert.ok(classifyFiles([file], () => ({})).length));
 }
 
