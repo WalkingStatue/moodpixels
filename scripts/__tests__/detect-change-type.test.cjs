@@ -48,7 +48,7 @@ test('missing history and first channel release cannot approve OTA', () => {
   assert.throws(() => releaseRange('preview', 'HEAD', () => { throw new Error('git failed'); }));
 });
 
-for (const file of ['assets/images/custom-launch.png', 'app.config.ts', 'android/build.gradle', 'eas.json', 'fingerprint.config.js']) {
+for (const file of ['assets/images/custom-launch.png', 'app.config.ts', 'android/build.gradle', 'eas.json', 'fingerprint.config.js', '.gitattributes', '.gitignore', '.fingerprintignore']) {
   test(`${file} requires a native build`, () => assert.ok(classifyFiles([file], () => ({})).length));
 }
 
