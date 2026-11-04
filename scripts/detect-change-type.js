@@ -43,6 +43,7 @@ function classifyFiles(files, readJson) {
     } else if (/^(android|ios|assets)\//.test(file)
       || /^app\.config\.(js|ts|mjs|cjs)$/.test(file)
       || file === 'fingerprint.config.js'
+      || ['.gitattributes', '.gitignore', '.fingerprintignore'].includes(file)
       || /^(yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|eas\.json)$/.test(file)
       || /^(metro|babel)\.config\./.test(file)
       || /^\.github\/workflows\/android-/.test(file)

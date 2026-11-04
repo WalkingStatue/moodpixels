@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, ScrollView, View } from 'react-native';
 import { MoodFace, moodColors } from './MoodFace';
 import type { EmotionName } from './MoodFace';
 import { Screen } from './Screen';
@@ -70,27 +70,31 @@ export type OnboardingDestination = 'home' | 'entry' | 'backup';
 export function OnboardingScreen({ onComplete }: { onComplete: (destination: OnboardingDestination) => void }) {
   const [page, setPage] = useState(0);
   return (
-    <Screen edges={['top', 'bottom']} scroll>
-      <View className="px-6 pt-4 pb-8">
-        <View className="items-end"><Button title="Skip onboarding" variant="ghost" onPress={() => onComplete('home')} /></View>
-        <MoodPixelIllustration />
-        <View className="mt-8 mb-10">
-          <AppText variant="title3" color="text-accent">MOODPIXELS</AppText>
-          <AppText variant="title3" className="mt-5">{page === 0 ? 'Welcome to MoodPixels' : 'Your journal, your device'}</AppText>
-          <AppText variant="body" color="text-textMuted" className="mt-4">
-            {page === 0 ? 'A little space to notice how you feel, one day at a time.' : 'Your entries stay on this device. You can create a backup or enable app lock in settings.'}
-          </AppText>
-        </View>
-        {page === 0 ? (
-          <Button title="Continue" size="lg" fullWidth onPress={() => setPage(1)} />
-        ) : (
-          <View className="gap-3">
-            <Button title="Make your first entry" size="lg" fullWidth onPress={() => onComplete('entry')} />
-            <Button title="Restore a backup" variant="secondary" fullWidth onPress={() => onComplete('backup')} />
-            <Button title="Explore MoodPixels" variant="ghost" fullWidth onPress={() => onComplete('home')} />
+    <Screen edges={['top', 'bottom']}>
+      <ScrollView testID="onboarding-scroll" showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
+        <View testID="onboarding-layout" className="px-6 pt-4 pb-8" style={{ flexGrow: 1 }}>
+          <View className="items-end"><Button title="Skip onboarding" variant="ghost" adaptiveHeight onPress={() => onComplete('home')} /></View>
+          <MoodPixelIllustration />
+          <View className="mt-8 mb-10">
+            <AppText variant="title3" color="text-accent">MOODPIXELS</AppText>
+            <AppText variant="title3" className="mt-5">{page === 0 ? 'Welcome to MoodPixels' : 'Your journal, your device'}</AppText>
+            <AppText variant="body" color="text-textMuted" className="mt-4">
+              {page === 0 ? 'A little space to notice how you feel, one day at a time.' : 'Your entries stay on this device. You can create a backup or enable app lock in settings.'}
+            </AppText>
           </View>
-        )}
-      </View>
+          <View testID="onboarding-actions" style={{ marginTop: 'auto' }}>
+            {page === 0 ? (
+              <Button title="Continue" size="lg" fullWidth adaptiveHeight onPress={() => setPage(1)} />
+            ) : (
+              <View className="gap-3">
+                <Button title="Make your first entry" size="lg" fullWidth adaptiveHeight onPress={() => onComplete('entry')} />
+                <Button title="Restore a backup" variant="secondary" fullWidth adaptiveHeight onPress={() => onComplete('backup')} />
+                <Button title="Explore MoodPixels" variant="ghost" fullWidth adaptiveHeight onPress={() => onComplete('home')} />
+              </View>
+            )}
+          </View>
+        </View>
+      </ScrollView>
     </Screen>
   );
 }

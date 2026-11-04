@@ -8,7 +8,18 @@ const renderer = require('react-test-renderer');
 let mockPath = '/';
 let mockParam: string | undefined;
 const mockReplace = jest.fn();
+let mockReady = true;
+const mockListeners = new Map<string, Set<() => void>>();
+const mockNavigation = {
+  isReady: () => mockReady,
+  addListener: (event: string, callback: () => void) => {
+    if (!mockListeners.has(event)) mockListeners.set(event, new Set());
+    mockListeners.get(event)!.add(callback);
+    return () => mockListeners.get(event)!.delete(callback);
+  },
+};
 jest.mock('expo-router', () => ({
+  useNavigationContainerRef: () => mockNavigation,
   useRouter: () => ({ replace: mockReplace }),
   usePathname: () => mockPath,
   useGlobalSearchParams: () => ({ onboarding: mockParam }),
@@ -20,11 +31,29 @@ beforeEach(() => {
   jest.useFakeTimers();
   jest.clearAllMocks();
   mockPath = '/'; mockParam = undefined;
+  mockReady = true;
+  mockListeners.clear();
   (finishFreshMoodSetup as jest.Mock).mockResolvedValue(undefined);
   (AsyncStorage.setItem as jest.Mock).mockResolvedValue(undefined);
   restoreHandoffGate.disable();
 });
 afterEach(() => { jest.useRealTimers(); restoreHandoffGate.disable(); });
+
+it.each(['entry', 'backup', 'home'] as const)('waits for the root navigator before the %s handoff', async (destination) => {
+  mockReady = false;
+  let tree: any;
+  await renderer.act(async () => { tree = renderer.create(<OnboardingHandoff destination={destination} date="2026-11-04" onStart={jest.fn()} onHandled={jest.fn()} />); });
+  expect(mockReplace).not.toHaveBeenCalled();
+  expect(finishFreshMoodSetup).not.toHaveBeenCalled();
+  expect(tree.root.findAllByType('LoadingState')).toHaveLength(1);
+  await renderer.act(async () => {
+    mockReady = true;
+    mockListeners.get('ready')!.forEach(callback => callback());
+  });
+  expect(mockReplace).toHaveBeenCalledTimes(1);
+  renderer.act(() => tree.unmount());
+  expect([...mockListeners.values()].every(listeners => listeners.size === 0)).toBe(true);
+});
 
 it('blocks the mounted navigator until fresh setup finishes', async () => {
   let finish!: () => void;

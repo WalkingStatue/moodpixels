@@ -37,6 +37,7 @@ import { LoadingState } from '../components/LoadingState';
 import { Button } from '../components/Button';
 import { IconSymbol } from '../components/IconSymbol';
 import { useThemeColors, useResolvedScheme } from '../lib/theme';
+import { useNavigationReady } from '../lib/useNavigationReady';
 import '../global/global.css';
 
 SplashScreen.preventAutoHideAsync();
@@ -86,6 +87,7 @@ export default function RootLayout() {
 function RootContent() {
   const { success, error } = useAppMigrations();
   const router = useRouter();
+  const navigationReady = useNavigationReady();
   // Same authoritative scheme the tokens use, so the status-bar icons cannot
   // end up inverted against the background they sit on.
   const colorScheme = useResolvedScheme();
@@ -238,7 +240,7 @@ function RootContent() {
   const handledResponse = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!ready || !isAuthenticated || onboarding !== 'complete' || !lastResponse) return;
+    if (!ready || !navigationReady || !isAuthenticated || onboarding !== 'complete' || !lastResponse) return;
     if (!isReminderResponse(lastResponse)) return;
 
     const responseKey = reminderResponseKey(lastResponse);
@@ -246,7 +248,7 @@ function RootContent() {
     handledResponse.current = responseKey;
 
     router.push(`/day/${todayStr()}`);
-  }, [ready, isAuthenticated, onboarding, lastResponse, router]);
+  }, [ready, navigationReady, isAuthenticated, onboarding, lastResponse, router]);
 
 
   useEffect(() => {
