@@ -31,3 +31,32 @@ test('Kotlin daemon sessions cannot change runtime but native plugin sources sti
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('masked-view manifest matches before/after Gradle but real manifest changes remain native', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'moodpixels-masked-view-'));
+  try {
+    fs.copyFileSync(path.join(__dirname, '../../fingerprint.config.js'), path.join(root, 'fingerprint.config.js'));
+    const filePath = 'node_modules/@react-native-masked-view/masked-view/android/src/main/AndroidManifest.xml';
+    const manifest = path.join(root, filePath);
+    fs.mkdirSync(path.dirname(manifest), { recursive: true });
+    const original = '<manifest package="org.reactnative.maskedview" xmlns:android="http://schemas.android.com/apk/res/android">\n</manifest>\n';
+    const compiled = original.replace('package="org.reactnative.maskedview"', '');
+    const options = await normalizeOptionsAsync(root, { platforms: ['android'], silent: true });
+    const hash = async (contents) => {
+      fs.writeFileSync(manifest, contents);
+      return (await createFingerprintFromSourcesAsync([{ type: 'file', filePath, reasons: ['native'] }], root, options)).hash;
+    };
+    assert.equal(await hash(original), await hash(compiled));
+    assert.notEqual(await hash(original), await hash(original.replace('</manifest>', '<uses-permission android:name="android.permission.CAMERA"/></manifest>')));
+    assert.notEqual(await hash(original), await hash(original.replace('org.reactnative.maskedview', 'different.package')));
+    // Even a stream chunk boundary inside the attribute must normalize safely.
+    const source = { type: 'file', filePath };
+    assert.equal(options.fileHookTransform(source, original.slice(0, 25), false), null);
+    assert.equal(options.fileHookTransform(source, original.slice(25), false), null);
+    assert.equal(options.fileHookTransform(source, null, true), compiled);
+    const other = { type: 'file', filePath: 'android/app/src/main/AndroidManifest.xml' };
+    assert.equal(options.fileHookTransform(other, original, false), original);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
