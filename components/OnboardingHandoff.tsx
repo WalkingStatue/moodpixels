@@ -7,10 +7,12 @@ import { restoreHandoffGate } from '../lib/restoreHandoffGate';
 import { hasReachedOnboardingTarget, onboardingTarget } from '../lib/onboardingNavigation';
 import { LoadingState } from './LoadingState';
 import type { OnboardingDestination } from './OnboardingScreen';
+import { useNavigationReady } from '../lib/useNavigationReady';
 
 /** Retain the handoff until the router reports that its destination is visible. */
 export function OnboardingHandoff({ destination, date, onHandled, onStart, onNavigationStarted }: { destination: OnboardingDestination; date: string; onHandled: () => void; onStart: () => void; onNavigationStarted?: () => void }) {
   const router = useRouter();
+  const navigationReady = useNavigationReady();
   const pathname = usePathname();
   const params = useGlobalSearchParams();
   const [started, setStarted] = useState(false);
@@ -20,7 +22,7 @@ export function OnboardingHandoff({ destination, date, onHandled, onStart, onNav
   const reachedTarget = useRef(false);
   const atTarget = hasReachedOnboardingTarget(destination, date, pathname, params.onboarding);
   useEffect(() => {
-    if (startedRef.current) return;
+    if (!navigationReady || startedRef.current) return;
     startedRef.current = true;
     onStart();
     if (destination === 'backup') restoreHandoffGate.open();
@@ -37,7 +39,7 @@ export function OnboardingHandoff({ destination, date, onHandled, onStart, onNav
       }
     };
     void go();
-  }, [destination, date, onStart, onNavigationStarted, router, retry]);
+  }, [navigationReady, destination, date, onStart, onNavigationStarted, router, retry]);
   useEffect(() => {
     if (!started) return;
     if (atTarget) reachedTarget.current = true;
