@@ -9,7 +9,7 @@ export function onboardingTarget(destination: OnboardingDestination, date: strin
 
 /** Called only after the entry transaction commits. */
 export function afterEntrySave(onboarding: string | string[] | undefined): string | null {
-  return onboarding === '1' ? '/settings/reminder?onboarding=1' : null;
+  return onboarding === '1' ? '/onboarding-reminder' : null;
 }
 
 /** The first tap wins until persisted; a failed write permits a retry. */
