@@ -7,7 +7,7 @@ describe('onboarding handoff', () => {
     expect(onboardingTarget('entry', '2026-10-31')).toEqual('/day/2026-10-31?onboarding=1');
   });
   it('offers the reminder only after a successful onboarding entry save', () => {
-    expect(afterEntrySave('1')).toBe('/settings/reminder?onboarding=1');
+    expect(afterEntrySave('1')).toBe('/onboarding-reminder');
     expect(afterEntrySave(undefined)).toBeNull();
     expect(afterEntrySave('unexpected')).toBeNull();
   });

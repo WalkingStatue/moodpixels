@@ -1,7 +1,7 @@
-import { View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { BackHandler, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { AppText } from '../../../components/AppText';
@@ -41,18 +41,21 @@ function Stepper({
   value,
   onChange,
   hint,
+  disabled = false,
 }: {
   label: string;
   value: string;
   onChange: (delta: number) => void;
   /** Spoken instead of `value`, which is a bare number out of context. */
   hint?: string;
+  disabled?: boolean;
 }) {
   const colors = useThemeColors();
 
   const button = (delta: 1 | -1) => (
     <PressableScale
       onPress={() => onChange(delta)}
+      disabled={disabled}
       haptic
       activeScale={0.88}
       accessibilityRole="button"
@@ -83,7 +86,7 @@ function Stepper({
   );
 }
 
-export default function ReminderScreen() {
+export default function ReminderScreen({ onboarding = false }: { onboarding?: boolean } = {}) {
   const router = useRouter();
   const toast = useToast();
   const colors = useThemeColors();
@@ -92,17 +95,30 @@ export default function ReminderScreen() {
   const [time, setTime] = useState<ReminderTime>({ hour: 21, minute: 0 });
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+
+  useFocusEffect(useCallback(() => {
+    if (!onboarding) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!busy) router.replace('/');
+      return true;
+    });
+    return () => subscription.remove();
+  }, [onboarding, router, busy]));
 
   useEffect(() => {
-    /*
-     * Re-read on focus rather than only on mount: reconcileReminder() at launch
-     * can turn the setting off when permission was revoked outside the app, and
-     * this screen must not keep showing the stale "on".
-     */
+    let active = true;
     loadReminderSettings().then(({ enabled: storedEnabled, time: storedTime }) => {
+      if (!active) return;
       setEnabled(storedEnabled);
       setTime(storedTime);
+      setSettingsReady(true);
+    }).catch((error) => {
+      console.error('Could not load reminder settings', error);
+      if (active) setLoadFailed(true);
     });
+    return () => { active = false; };
   }, []);
 
   const toggleEnabled = async (next: boolean) => {
@@ -166,8 +182,16 @@ export default function ReminderScreen() {
   const label = format12h(time.hour, time.minute);
 
   return (
-    <Screen scroll>
-      <ScreenHeader title="Reminder" compact onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />
+    <Screen scroll edges={onboarding ? ['top', 'bottom'] : ['top']}>
+      {onboarding ? (
+        <View className="px-screen pt-4 pb-6">
+          <AppText variant="title3" color="text-accent">MOODPIXELS</AppText>
+          <AppText variant="title3" className="mt-5">Make a little time for you</AppText>
+          <AppText variant="body" color="text-textMuted" className="mt-4">
+            Choose whether you would like a daily reminder. You can change this anytime in settings.
+          </AppText>
+        </View>
+      ) : <ScreenHeader title="Reminder" compact onBack={() => router.canGoBack() ? router.back() : router.replace('/')} />}
 
       <View className="px-screen">
         <Card className="items-center px-5 py-6">
@@ -187,10 +211,12 @@ export default function ReminderScreen() {
             label="Remind me every day"
             sublabel={enabled ? `Scheduled for ${label}` : 'Currently off'}
             showChevron={false}
-            trailing={<Toggle value={enabled} onValueChange={toggleEnabled} disabled={busy} />}
+            trailing={<Toggle value={enabled} onValueChange={toggleEnabled} disabled={!settingsReady || busy || (onboarding && dirty)} />}
             last
           />
         </Card>
+        {loadFailed ? <AppText variant="caption" color="text-textMuted" className="mt-2">Could not load reminder settings. Please try again later.</AppText> : null}
+        {onboarding && dirty ? <AppText variant="caption" color="text-textMuted" className="mt-2">Save the time before changing the reminder.</AppText> : null}
 
         <SectionLabel className="mt-8">Time</SectionLabel>
         <Card className="px-4 py-5">
@@ -199,17 +225,20 @@ export default function ReminderScreen() {
               label="Hour"
               value={String(time.hour % 12 === 0 ? 12 : time.hour % 12)}
               onChange={changeHour}
+              disabled={!settingsReady || busy}
             />
             <Stepper
               label="Minute"
               value={String(time.minute).padStart(2, '0')}
               onChange={changeMinute}
+              disabled={!settingsReady || busy}
             />
             <Stepper
               label="AM / PM"
               value={time.hour < 12 ? 'AM' : 'PM'}
               hint={time.hour < 12 ? 'Morning' : 'Afternoon'}
               onChange={() => changeHour(12)}
+              disabled={!settingsReady || busy}
             />
           </View>
 
@@ -221,6 +250,12 @@ export default function ReminderScreen() {
         {dirty ? (
           <View className="mt-4">
             <Button title="Save time" leftIcon="check" fullWidth loading={busy} onPress={applyTime} />
+          </View>
+        ) : null}
+        {onboarding ? (
+          <View className="mt-8 mb-4">
+            <Button title="Continue to MoodPixels" size="lg" fullWidth adaptiveHeight disabled={busy || dirty} onPress={() => router.replace('/')} />
+            {dirty ? <AppText variant="caption" color="text-textMuted" className="text-center mt-2">Save the time before continuing.</AppText> : null}
           </View>
         ) : null}
       </View>
