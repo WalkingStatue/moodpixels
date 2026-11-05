@@ -1,3 +1,10 @@
+# [0.2.0-preview.24](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.23...v0.2.0-preview.24) (2026-11-05)
+
+
+### Bug Fixes
+
+* keep reminder setup in onboarding ([152bac0](https://github.com/WalkingStatue/moodpixels/commit/152bac070adc9e3a214f51c7f240580c599f24d3))
+
 # [0.2.0-preview.23](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.22...v0.2.0-preview.23) (2026-11-04)
 
 
