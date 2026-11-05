@@ -2,7 +2,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useCallback, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../../db/db';
 import { dayEntries } from '../../../db/schema';
@@ -14,6 +14,7 @@ import { ListRow } from '../../../components/ListRow';
 import { ProfileCard } from '../../../components/ProfileCard';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { PressableScale } from '../../../components/PressableScale';
+import { UpdateReadyDialog } from '../../../components/UpdateReadyDialog';
 import { useToast } from '../../../components/Toast';
 import { MONTH_NAMES, parseDate } from '../../../lib/grid';
 import { DEFAULT_DISPLAY_NAME, loadDisplayName } from '../../../lib/profile';
@@ -27,6 +28,8 @@ export default function SettingsScreen() {
   const toast = useToast();
   const [displayName, setDisplayName] = useState(DEFAULT_DISPLAY_NAME);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateReady, setUpdateReady] = useState(false);
+  const [restartError, setRestartError] = useState<string | null>(null);
 
   /*
    * Q9: expo-updates was a dependency the app never called. The release
@@ -48,14 +51,8 @@ export default function SettingsScreen() {
         return;
       }
       await Updates.fetchUpdateAsync();
-      Alert.alert(
-        'Update ready',
-        'MoodPixels needs to restart to finish updating. Your data is untouched.',
-        [
-          { text: 'Later', style: 'cancel' },
-          { text: 'Restart', onPress: () => Updates.reloadAsync() },
-        ],
-      );
+      setRestartError(null);
+      setUpdateReady(true);
     } catch (e) {
       console.error('Update check failed', e);
       toast.error('Could not check for updates');
@@ -171,6 +168,18 @@ export default function SettingsScreen() {
           Your journal stays on this device. Backups go only where you choose to share them.
         </AppText>
       </View>
+      <UpdateReadyDialog
+        visible={updateReady}
+        error={restartError}
+        onLater={() => setUpdateReady(false)}
+        onRestart={() => {
+          setRestartError(null);
+          void Updates.reloadAsync().catch((error) => {
+            console.error('Could not restart after update', error);
+            setRestartError('Could not restart. Please try again.');
+          });
+        }}
+      />
     </Screen>
   );
 }
