@@ -67,22 +67,33 @@ function classifyFiles(files, readJson) {
   return reasons;
 }
 
+function requestsPreviewApk(channel, range, runGit = git) {
+  return channel === 'preview' && runGit([
+    'log', '--format=%(trailers:key=Preview-APK,valueonly)', `${range.base}..${range.head}`,
+  ]).split(/\r?\n/).some((value) => value.trim() === 'true');
+}
+
 function main() {
   let reasons;
+  let previewApk = false;
   try {
     const channel = process.env.RELEASE_CHANNEL || (process.env.GITHUB_REF_NAME === 'main' ? 'production' : 'preview');
     const range = releaseRange(channel, process.env.RELEASE_REF || 'HEAD');
     console.log(`Detecting changes: ${range.previous} -> ${range.current}`);
     const files = git(['diff', '--name-only', range.base, range.head]).split('\n').filter(Boolean);
     reasons = classifyFiles(files, (side, file) => JSON.parse(git(['show', `${range[side]}:${file}`])));
+    previewApk = requestsPreviewApk(channel, range);
   } catch (error) {
     reasons = [`Could not safely classify release: ${error.message}`];
   }
   const isNative = reasons.length > 0;
-  console.log(isNative ? 'NATIVE changes detected - new build required' : 'JS-only release eligible for OTA');
+  const buildApk = isNative || previewApk;
+  if (isNative) console.log('NATIVE changes detected - new build required');
+  else if (!buildApk) console.log('JS-only release eligible for OTA');
+  if (previewApk) console.log('Preview-APK trailer requests a signed APK for Firebase testers');
   reasons.forEach((reason) => console.log(`  ${reason}`));
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `is_native=${isNative}\n`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `is_native=${isNative}\nbuild_apk=${buildApk}\n`);
 }
 
 if (require.main === module) main();
-module.exports = { matchesChannel, releaseRange, classifyFiles };
+module.exports = { matchesChannel, releaseRange, classifyFiles, requestsPreviewApk };
