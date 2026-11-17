@@ -6,6 +6,7 @@
 # 3. Ships the appropriate artifact:
 #    - Native → GitHub Actions builds a signed Android APK (new install required)
 #    - JS-only → EAS Update publishes an Android OTA update (no reinstall)
+#    - Preview-APK: true commit trailer → signed preview APK for first-launch fixes
 #
 # WHY GITHUB ACTIONS (not EAS Workflows) for this:
 # - semantic-release needs full git history + GITHUB_TOKEN for tags/releases
@@ -38,7 +39,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       released: ${{ steps.semantic_release.outputs.released }}
-      is_native: ${{ steps.change_type.outputs.is_native }}
+      build_apk: ${{ steps.change_type.outputs.build_apk }}
       channel: ${{ steps.env_vars.outputs.channel }}
       release_ref: ${{ steps.semantic_release.outputs.release_ref }}
       version: ${{ steps.semantic_release.outputs.version }}
@@ -119,7 +120,7 @@ jobs:
 
       # Step 3: Setup EAS CLI for JS-only OTA updates.
       - name: Setup EAS
-        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.build_apk == 'false'
         uses: expo/expo-github-action@v8
         with:
           eas-version: latest
@@ -128,7 +129,7 @@ jobs:
       # Compare against an actual delivered APK, not the previous release tag.
       - name: Read delivered Android runtime
         id: ota_baseline
-        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.build_apk == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_CHANNEL: ${{ steps.env_vars.outputs.channel }}
@@ -148,7 +149,7 @@ jobs:
 
       # The EAS before_update hook resolves its own runtime and fails closed on mismatch.
       - name: Trigger EAS Update Workflow
-        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.build_apk == 'false'
         run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.update_workflow }} --wait -F message="v${{ steps.semantic_release.outputs.version }}" -F expected_runtime="${{ steps.ota_baseline.outputs.runtime }}"
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
@@ -157,7 +158,7 @@ jobs:
       # upload fails, later OTAs block until an operator investigates the run and
       # restores evidence, or a newer verified native release supersedes it.
       - name: Record completed OTA workflow
-        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.is_native == 'false'
+        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.build_apk == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: v${{ steps.semantic_release.outputs.version }}
@@ -181,8 +182,9 @@ jobs:
           echo "| **Profile** | ${{ steps.env_vars.outputs.profile }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Channel** | ${{ steps.env_vars.outputs.channel }} |" >> $GITHUB_STEP_SUMMARY
           echo "| **Native Changes** | ${{ steps.change_type.outputs.is_native }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Build Android APK** | ${{ steps.change_type.outputs.build_apk }} |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [[ "${{ steps.change_type.outputs.is_native }}" == "true" ]]; then
+          if [[ "${{ steps.change_type.outputs.build_apk }}" == "true" ]]; then
             echo "**Action**: Triggered the GitHub Actions Android APK build. Test an in-place upgrade before distribution; do not uninstall the existing app." >> $GITHUB_STEP_SUMMARY
           else
             echo "**Action**: EAS Update Workflow ${{ steps.env_vars.outputs.update_workflow }} completed after checking the delivered APK runtime." >> $GITHUB_STEP_SUMMARY
@@ -197,7 +199,7 @@ jobs:
   build_android:
     name: Build Android APK
     needs: release
-    if: needs.release.outputs.released == 'true' && needs.release.outputs.is_native == 'true'
+    if: needs.release.outputs.released == 'true' && needs.release.outputs.build_apk == 'true'
     uses: ./.github/workflows/android-build.yml
     with:
       channel: ${{ needs.release.outputs.channel }}
@@ -207,7 +209,7 @@ jobs:
   publish_android_artifacts:
     name: Attach Android release files
     needs: [release, build_android]
-    if: needs.release.outputs.released == 'true' && needs.release.outputs.is_native == 'true'
+    if: needs.release.outputs.released == 'true' && needs.release.outputs.build_apk == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
