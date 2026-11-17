@@ -1,3 +1,10 @@
+# [0.2.0-preview.25](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.24...v0.2.0-preview.25) (2026-11-17)
+
+
+### Bug Fixes
+
+* deliver the onboarding reminder fix in a preview APK ([e31e9d8](https://github.com/WalkingStatue/moodpixels/commit/e31e9d8dd1361c6146b5a4a8ec642b4fde48fbd1))
+
 # [0.2.0-preview.24](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.23...v0.2.0-preview.24) (2026-11-05)
 
 
