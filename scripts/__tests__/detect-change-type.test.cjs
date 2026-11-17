@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { matchesChannel, releaseRange, classifyFiles } = require('../detect-change-type');
+const { matchesChannel, releaseRange, classifyFiles, requestsPreviewApk } = require('../detect-change-type');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -46,6 +46,17 @@ test('uses matching ancestor tags and pins the released commit', () => {
 test('missing history and first channel release cannot approve OTA', () => {
   assert.throws(() => releaseRange('preview', 'HEAD', (args) => args[0] === 'tag' ? 'v0.2.0-preview.1' : 'new'));
   assert.throws(() => releaseRange('preview', 'HEAD', () => { throw new Error('git failed'); }));
+});
+
+test('an explicit APK request applies to the current preview release only', () => {
+  const range = { base: 'old', head: 'new' };
+  const withTrailer = (args) => {
+    assert.deepEqual(args, ['log', '--format=%(trailers:key=Preview-APK,valueonly)', 'old..new']);
+    return '\nfalse\ntrue\n';
+  };
+  assert.equal(requestsPreviewApk('preview', range, withTrailer), true);
+  assert.equal(requestsPreviewApk('preview', range, () => '\nfalse\n'), false);
+  assert.equal(requestsPreviewApk('production', range, () => assert.fail('production reads no preview trailers')), false);
 });
 
 for (const file of ['assets/images/custom-launch.png', 'app.config.ts', 'android/build.gradle', 'eas.json', 'fingerprint.config.js', '.gitattributes', '.gitignore', '.fingerprintignore']) {
