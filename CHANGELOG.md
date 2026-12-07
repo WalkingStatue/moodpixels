@@ -1,3 +1,10 @@
+# [0.2.0-preview.26](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.25...v0.2.0-preview.26) (2026-12-07)
+
+
+### Bug Fixes
+
+* align month grid cells with weekday labels ([d70b184](https://github.com/WalkingStatue/moodpixels/commit/d70b184fd111fa89653c1f36204f2bd5c0023e80))
+
 # [0.2.0-preview.25](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.24...v0.2.0-preview.25) (2026-11-17)
 
 
