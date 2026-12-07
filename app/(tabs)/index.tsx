@@ -373,9 +373,9 @@ export default function HomeScreen() {
         />
 
         <Card className="px-3 py-4">
-          <View className="flex-row justify-between mb-2">
+          <View className="flex-row mb-2">
             {weekdayInitials(weekStartsOn).map((initial, i) => (
-              <View key={i} style={{ width: calendarCell + 2 }} className="items-center">
+              <View key={i} className="flex-1 items-center">
                 <AppText variant="caption" color="text-textFaint">
                   {initial}
                 </AppText>
@@ -383,20 +383,20 @@ export default function HomeScreen() {
             ))}
           </View>
 
-          <View className="flex-row flex-wrap">
-            {/* Blank leading cells so the 1st lands on its weekday. */}
-            {Array.from({ length: offset }, (_, i) => (
-              <View key={`pad-${i}`} style={{ width: calendarCell + 2, height: calendarCell + 6 }} />
-            ))}
-            {Array.from({ length: total }, (_, i) => i + 1).map((day) => {
-              const date = dateKey(year, month, day);
-              return (
-                <View key={date} style={{ width: calendarCell + 2 }} className="items-center mb-1.5">
-                  <GridCell size={calendarCell} radius={10} {...cellFor(date)} />
-                </View>
-              );
-            })}
-          </View>
+          {Array.from({ length: Math.ceil((offset + total) / 7) }, (_, week) => (
+            <View key={week} className="flex-row mb-1.5">
+              {Array.from({ length: 7 }, (_, column) => {
+                const day = week * 7 + column - offset + 1;
+                return (
+                  <View key={column} className="flex-1 items-center">
+                    {day >= 1 && day <= total && (
+                      <GridCell size={calendarCell} radius={10} {...cellFor(dateKey(year, month, day))} />
+                    )}
+                  </View>
+                );
+              })}
+            </View>
+          ))}
         </Card>
       </View>
     );
