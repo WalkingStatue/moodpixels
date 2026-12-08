@@ -1,8 +1,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import * as Application from 'expo-application';
+import { findAndroidUpdate } from '../../../lib/androidUpdate';
 import * as Updates from 'expo-updates';
-import { useCallback, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { Alert, Linking, Platform, View } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../../db/db';
 import { dayEntries } from '../../../db/schema';
@@ -28,23 +30,37 @@ export default function SettingsScreen() {
   const [displayName, setDisplayName] = useState(DEFAULT_DISPLAY_NAME);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
-  /*
-   * Q9: expo-updates was a dependency the app never called. The release
-   * pipeline pushes OTA updates that download on launch and apply on the NEXT
-   * launch, so users sat a restart behind with no way to know or to ask.
-   *
-   * Disabled in dev, where updates are served by Metro and every call throws.
-   */
+  const checkInFlight = useRef(false);
   const checkForUpdates = async () => {
     if (__DEV__ || !Updates.isEnabled) {
       toast.info('Updates are only available in installed builds');
       return;
     }
+    if (checkInFlight.current) return;
+    checkInFlight.current = true;
     setCheckingUpdate(true);
     try {
-      const { isAvailable } = await Updates.checkForUpdateAsync();
-      if (!isAvailable) {
-        toast.success('You are up to date');
+      let apkCheckFailed = false;
+      const channel = Updates.channel;
+      if (Platform.OS === 'android' && (channel === 'preview' || channel === 'production')) {
+        try {
+          const apk = await findAndroidUpdate(channel, Application.applicationId, Application.nativeBuildVersion);
+          if (apk) {
+            Alert.alert('Android update available', `Download MoodPixels ${apk.version} and install it over your current app to keep your journal.`, [
+              { text: 'Later', style: 'cancel' },
+              { text: 'Download APK', onPress: () => Linking.openURL(apk.url).catch(() => toast.error('Could not open the APK download')) },
+            ]);
+            return;
+          }
+        } catch (error) {
+          console.warn('APK update check failed', error);
+          apkCheckFailed = true;
+        }
+      }
+      const ota = await Updates.checkForUpdateAsync();
+      if (!ota.isAvailable && !ota.isRollBackToEmbedded) {
+        if (apkCheckFailed) toast.info('No OTA update. Could not check for an Android update.');
+        else toast.success('You are up to date');
         return;
       }
       await Updates.fetchUpdateAsync();
@@ -60,6 +76,7 @@ export default function SettingsScreen() {
       console.error('Update check failed', e);
       toast.error('Could not check for updates');
     } finally {
+      checkInFlight.current = false;
       setCheckingUpdate(false);
     }
   };
@@ -160,7 +177,9 @@ export default function SettingsScreen() {
           <ListRow
             icon="download-cloud"
             label={checkingUpdate ? 'Checking…' : 'Check for updates'}
-            sublabel="Fetch the latest version over the air"
+            sublabel={Platform.OS === 'android' && (Updates.channel === 'preview' || Updates.channel === 'production')
+              ? 'Check for app downloads and over-the-air updates'
+              : 'Check for over-the-air updates'}
             onPress={checkingUpdate ? undefined : checkForUpdates}
             showChevron={!checkingUpdate}
             last
