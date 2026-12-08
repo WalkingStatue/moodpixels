@@ -1,3 +1,10 @@
+# [0.2.0-preview.29](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.28...v0.2.0-preview.29) (2026-12-08)
+
+
+### Bug Fixes
+
+* classify releases with large npm lockfiles ([0cf20cf](https://github.com/WalkingStatue/moodpixels/commit/0cf20cff001144162d84b0023ee98eeea72df918))
+
 # [0.2.0-preview.28](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.27...v0.2.0-preview.28) (2026-12-08)
 
 
