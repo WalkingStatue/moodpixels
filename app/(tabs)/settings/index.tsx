@@ -180,6 +180,7 @@ export default function SettingsScreen() {
             sublabel={Platform.OS === 'android' && (Updates.channel === 'preview' || Updates.channel === 'production')
               ? 'Check for app downloads and over-the-air updates'
               : 'Check for over-the-air updates'}
+            wrapSublabel
             onPress={checkingUpdate ? undefined : checkForUpdates}
             showChevron={!checkingUpdate}
             last
