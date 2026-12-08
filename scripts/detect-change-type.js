@@ -4,7 +4,12 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 
 function git(args) {
-  return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  return execFileSync('git', args, {
+    encoding: 'utf8',
+    // Expo's resolved lockfile exceeds the default 1 MiB stdout buffer.
+    maxBuffer: 16 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 }
 
 function matchesChannel(tag, channel) {
