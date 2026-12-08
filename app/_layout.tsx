@@ -27,6 +27,7 @@ import { OnboardingScreen, OnboardingDestination } from '../components/Onboardin
 import { sweepOrphanRows } from '../lib/dbHealth';
 import { APP_LOCK_KEY, initializeAppLock, relockDecision } from '../lib/appLock';
 import { setAppSwitcherPrivacy } from '../lib/appPrivacy';
+import { isUpdateResponse } from '../lib/updateNotifications';
 import { isReminderResponse, reconcileReminder, reminderResponseKey } from '../lib/reminder';
 import { todayStr } from '../lib/streaks';
 import { ToastProvider } from '../components/Toast';
@@ -241,13 +242,15 @@ function RootContent() {
 
   useEffect(() => {
     if (!ready || !navigationReady || !isAuthenticated || onboarding !== 'complete' || !lastResponse) return;
-    if (!isReminderResponse(lastResponse)) return;
+    const isUpdate = isUpdateResponse(lastResponse);
+    if (!isUpdate && !isReminderResponse(lastResponse)) return;
 
     const responseKey = reminderResponseKey(lastResponse);
     if (handledResponse.current === responseKey) return;
     handledResponse.current = responseKey;
 
-    router.push(`/day/${todayStr()}`);
+    if (isUpdate) router.navigate('/(tabs)/settings');
+    else router.push(`/day/${todayStr()}`);
   }, [ready, navigationReady, isAuthenticated, onboarding, lastResponse, router]);
 
 
