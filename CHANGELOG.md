@@ -1,3 +1,15 @@
+# [0.2.0-preview.30](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.29...v0.2.0-preview.30) (2026-12-08)
+
+
+### Bug Fixes
+
+* keep APK verification responsive ([8f146d9](https://github.com/WalkingStatue/moodpixels/commit/8f146d91beed9d97fef90313eeb12041b9a73ad5))
+
+
+### Features
+
+* add themed Android updates and opt-in preview alerts ([6366182](https://github.com/WalkingStatue/moodpixels/commit/63661822a1f0b0eb1b584f966a2c8bafca2bb870))
+
 # [0.2.0-preview.29](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.28...v0.2.0-preview.29) (2026-12-08)
 
 
