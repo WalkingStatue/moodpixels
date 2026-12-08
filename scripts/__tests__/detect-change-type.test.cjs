@@ -1,7 +1,9 @@
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const { matchesChannel, releaseRange, classifyFiles, requestsPreviewApk } = require('../detect-change-type');
+const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 
 test('fingerprint skips version fields and preserves only the default script skip', () => {
@@ -69,6 +71,37 @@ test('removed dependencies require a binary regardless of node_modules', () => {
 
 test('lockfile release versions alone do not require a binary', () => {
   assert.deepEqual(classifyFiles(['package-lock.json'], (side) => ({ version: side, packages: { '': { version: side, dependencies: { expo: '57' } }, 'node_modules/expo': { version: '57' } } })), []);
+});
+
+test('version-only changes to a lockfile over 1 MiB remain OTA eligible', (context) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'moodpixels-large-lockfile-'));
+  context.after(() => fs.rmSync(cwd, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd, stdio: 'pipe' });
+  git('init', '--quiet');
+  git('config', 'user.name', 'Release classifier test');
+  git('config', 'user.email', 'release-test@example.invalid');
+  git('config', 'commit.gpgsign', 'false');
+  git('config', 'tag.gpgsign', 'false');
+
+  const packages = Object.fromEntries(Array.from({ length: 12000 }, (_, index) => [
+    `node_modules/package-${index}`,
+    { version: '1.0.0', resolved: `https://registry.npmjs.org/package-${index}/-/package-${index}-1.0.0.tgz` },
+  ]));
+  for (const version of ['0.2.0-preview.1', '0.2.0-preview.2']) {
+    const lock = JSON.stringify({ version, packages: { '': { version }, ...packages } });
+    assert.ok(Buffer.byteLength(lock) > 1024 * 1024);
+    fs.writeFileSync(path.join(cwd, 'package-lock.json'), lock);
+    git('add', 'package-lock.json');
+    git('commit', '--quiet', '-m', `chore: release ${version}`);
+    git('tag', `v${version}`);
+  }
+
+  const outputFile = path.join(cwd, 'outputs');
+  execFileSync(process.execPath, [path.join(__dirname, '../detect-change-type.js')], {
+    cwd,
+    env: { ...process.env, RELEASE_CHANNEL: 'preview', RELEASE_REF: 'HEAD', GITHUB_OUTPUT: outputFile },
+  });
+  assert.equal(fs.readFileSync(outputFile, 'utf8'), 'is_native=false\nbuild_apk=false\n');
 });
 
 test('a changed resolved lockfile dependency requires a binary', () => {
