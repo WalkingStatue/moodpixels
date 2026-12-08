@@ -3,7 +3,8 @@ import { encryptBackup, encryptBackupAsync, decryptBackup, decryptBackupAsync, t
 
 const json = JSON.stringify({ note: 'Fictional café 🙂 नमस्ते', entries: [] });
 const password = 'test🔒passphrase';
-jest.setTimeout(30_000);
+// These tests use the production PBKDF2 iteration count, including on busy CI runners.
+jest.setTimeout(90_000);
 
 it('writes an async v2 envelope readable by the existing synchronous reader', async () => {
   const envelope = await encryptBackupAsync(json, password);

@@ -7,10 +7,9 @@ export function useNavigationReady() {
   const [ready, setReady] = useState(() => navigation.isReady());
   useEffect(() => {
     const update = () => setReady(navigation.isReady());
-    const unsubscribeReady = navigation.addListener('ready', update);
     const unsubscribeState = navigation.addListener('state', update);
     update(); // Covers readiness between render and listener registration.
-    return () => { unsubscribeReady(); unsubscribeState(); };
+    return unsubscribeState;
   }, [navigation]);
   return ready && navigation.isReady();
 }
