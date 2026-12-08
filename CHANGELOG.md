@@ -1,3 +1,10 @@
+# [0.2.0-preview.28](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.27...v0.2.0-preview.28) (2026-12-08)
+
+
+### Bug Fixes
+
+* wrap the update check description ([f767c8b](https://github.com/WalkingStatue/moodpixels/commit/f767c8bc5a6d8793dd65ce83085d9f4d52e44269))
+
 # [0.2.0-preview.27](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.26...v0.2.0-preview.27) (2026-12-08)
 
 
