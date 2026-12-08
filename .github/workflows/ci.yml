@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.13.0
+          node-version: 26
           cache: npm
 
       # This is the same query used by release back-sync while it waits for PR CI.

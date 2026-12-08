@@ -84,3 +84,15 @@ test('unknown Expo config changes require a binary; unreadable config fails', ()
   assert.ok(classifyFiles(['app.json'], (side) => ({ expo: { newNativeSetting: side } })).length);
   assert.throws(() => classifyFiles(['app.json'], () => { throw new Error('invalid JSON'); }));
 });
+
+test('preview publishes on GitHub only after the delivered APK baseline and local runtime checks', () => {
+  const workflow = require('yaml').parse(fs.readFileSync(path.join(__dirname, '../../.github/workflows/release.yml'), 'utf8'));
+  const steps = workflow.jobs.release.steps;
+  const publish = steps.find(step => step.name === 'Publish Android preview OTA on GitHub');
+  assert.match(publish.if, /ota_baseline.outcome == 'success'.*channel == 'preview'/);
+  assert.match(publish.run, /eas env:exec preview 'node scripts\/ota-runtime-guard.js verify'.*\n[^]*eas update --platform android --channel preview --environment preview/);
+  assert.equal(publish.env.APP_VARIANT, 'production');
+  assert.equal(publish.env.APP_UPDATE_CHANNEL, 'preview');
+  assert.equal(publish.env.EXPECTED_OTA_RUNTIME, '${{ steps.ota_baseline.outputs.runtime }}');
+  assert.match(steps.find(step => step.run?.includes('eas workflow:run')).if, /channel == 'production'/);
+});

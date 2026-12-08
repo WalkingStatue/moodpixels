@@ -16,7 +16,7 @@ device; there is no account and no server.
 - 100% offline — local SQLite storage.
 
 ## Tech
-Expo SDK 57 · React Native 0.86 · expo-router · NativeWind v4 · Reanimated 4 ·
+Expo SDK 58 · React Native 0.88 · expo-router · NativeWind v4 · Reanimated 4 ·
 Drizzle ORM + expo-sqlite (`useLiveQuery`) · react-native-svg.
 
 ## Getting started
@@ -65,7 +65,7 @@ db/               Drizzle schema, client, migrations
   - Detects semver bumps automatically (`fix:` → patch, `feat:` → minor, `BREAKING CHANGE:` → major).
   - Determines if changes affect native code (`app.json` plugins/native configs, native dependencies, `ios/`/`android/` directories).
   - **Native-affecting** → Triggers the GitHub Actions Android APK workflow. It uses the existing Android signing key stored as GitHub secrets and distributes preview APKs to Firebase App Distribution.
-  - **JS-only** → Triggers EAS Update workflow to publish an Android-only OTA update without reinstalling. Bundled asset and dependency-resolution changes conservatively require a binary. iOS updates are disabled until iOS is supported.
+  - **JS-only** → Publishes an Android OTA using EAS CLI on the GitHub runner for preview, or the EAS Update workflow for production. Bundled asset and dependency-resolution changes conservatively require a binary. iOS updates are disabled until iOS is supported.
   - **Release back-sync** → Opens `feature/release-sync-v<version>` → `dev` using `gh pr create`. The branch preserves the release tag's history and adds an empty chore commit so the release's `[skip ci]` does not suppress PR CI. Existing PRs are reused only when their base and exact head match; changed branches, duplicate PRs, closed/draft PRs, and conflicts require manual attention. No branch is force-pushed.
   - The sync runs even after an EAS failure and on no-release reruns. A rerun resolves the newest matching release tag on the release branch, never the pre-release workflow checkout. The release job waits for PR CI, then uses `gh pr merge --merge --match-head-commit` only when the PR is mergeable, reviews allow it, and every check has passed. CI failures and conflicts leave the PR open for review. Do not squash or rebase release syncs.
   - Set `RELEASE_SYNC_TOKEN` to a repository-scoped App/PAT token with contents and pull-request write permissions. This lets the release workflow create and merge validated sync PRs without granting every GitHub Actions workflow repository-wide PR approval power.

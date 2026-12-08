@@ -2,12 +2,20 @@ import React from 'react';
 import TestRenderer from 'react-test-renderer';
 import { GridCell, DayMood } from '../components/GridCell';
 
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  default: { View: require('react-native').View },
+  useSharedValue: (value: number) => require('react').useRef({ value }).current,
+  useAnimatedStyle: (getStyle: () => unknown) => getStyle(),
+  withSpring: (value: number) => value,
+}));
+
 /*
  * Rendered with react-test-renderer directly, matching moodFace.test.tsx —
  * @testing-library/react-native 14 needs a `createRoot` test renderer that does
  * not exist for this React/RN pair. `react-native-svg` is stubbed by
- * __mocks__/react-native-svg.js, and jest.config.js points at
- * react-native-worklets' resolver so Reanimated imports cleanly.
+ * __mocks__/react-native-svg.js. The Reanimated mock keeps the real Pressable
+ * in the tree while applying its styles without the native animation runtime.
  *
  * Assertions go through the rendered HOST tree rather than `findByType`:
  * NativeWind wraps `Pressable`, so the component instance is not findable by

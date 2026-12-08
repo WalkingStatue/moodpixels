@@ -15,7 +15,7 @@
 #
 # SECRETS REQUIRED:
 # - GITHUB_TOKEN: auto-provided, used by semantic-release
-# - EXPO_TOKEN: manually added repo secret, used by eas workflow:run
+# - EXPO_TOKEN: manually added repo secret, used to publish Expo updates
 # - RELEASE_SYNC_TOKEN: optional App/PAT token to start sync PR CI without approval
 
 name: Release
@@ -59,7 +59,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
 
       - name: Install dependencies
@@ -147,14 +147,33 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "OTA baseline: $TAG ($RUNTIME)"
 
-      # The EAS before_update hook resolves its own runtime and fails closed on mismatch.
-      - name: Trigger EAS Update Workflow
-        if: steps.semantic_release.outputs.released == 'true' && steps.change_type.outputs.build_apk == 'false'
+      - name: Publish Android preview OTA on GitHub
+        if: steps.ota_baseline.outcome == 'success' && steps.env_vars.outputs.channel == 'preview'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RELEASE_TAG: v${{ steps.semantic_release.outputs.version }}
+          RELEASE_REF: ${{ steps.semantic_release.outputs.release_ref }}
+          EXPECTED_OTA_RUNTIME: ${{ steps.ota_baseline.outputs.runtime }}
+          APP_VARIANT: production
+          APP_UPDATE_CHANNEL: preview
+          ANDROID_VERSION_CODE: "1"
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_REF"
+          test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$RELEASE_REF"
+          eas env:exec preview 'node scripts/ota-runtime-guard.js verify' --non-interactive
+          result="$RUNNER_TEMP/preview-ota.json"
+          eas update --platform android --channel preview --environment preview --message "$RELEASE_TAG" --json --non-interactive > "$result"
+          group=$(jq -er --arg runtime "$EXPECTED_OTA_RUNTIME" '.[] | select(.platform == "android" and .runtimeVersion == $runtime) | .group | strings | select(length > 0)' "$result")
+          echo "Published Android preview update group \`$group\` in ${SECONDS}s." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Trigger production EAS Update Workflow
+        if: steps.ota_baseline.outcome == 'success' && steps.env_vars.outputs.channel == 'production'
         run: eas workflow:run .eas/workflows/${{ steps.env_vars.outputs.update_workflow }} --wait -F message="v${{ steps.semantic_release.outputs.version }}" -F expected_runtime="${{ steps.ota_baseline.outputs.runtime }}"
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
-      # This records a successful awaited workflow, not device delivery. If the
+      # This records a successful publish. If the
       # upload fails, later OTAs block until an operator investigates the run and
       # restores evidence, or a newer verified native release supersedes it.
       - name: Record completed OTA workflow
@@ -187,7 +206,7 @@ jobs:
           if [[ "${{ steps.change_type.outputs.build_apk }}" == "true" ]]; then
             echo "**Action**: Triggered the GitHub Actions Android APK build. Test an in-place upgrade before distribution; do not uninstall the existing app." >> $GITHUB_STEP_SUMMARY
           else
-            echo "**Action**: EAS Update Workflow ${{ steps.env_vars.outputs.update_workflow }} completed after checking the delivered APK runtime." >> $GITHUB_STEP_SUMMARY
+            echo "**Action**: Android OTA published after checking the delivered APK runtime." >> $GITHUB_STEP_SUMMARY
           fi
 
       - name: Summary (No Release)
@@ -249,7 +268,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
       - name: Sync release to dev through a PR
         env:
           GH_TOKEN: ${{ secrets.RELEASE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}

@@ -1,10 +1,10 @@
 import { View, ScrollView, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
-import { useLocalSearchParams, useRouter, useNavigation } from 'expo-router';
+import { useLocalSearchParams, useRouter, usePreventRemove } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../db/db';
 import { moodDefinitions, dayEntries, dayEntryMoods } from '../../db/schema';
 import { desc, eq, sql } from 'drizzle-orm';
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { Screen } from '../../components/Screen';
 import { AppText } from '../../components/AppText';
 import { MoodPill } from '../../components/MoodPill';
@@ -67,11 +67,9 @@ export default function DayDetailScreen() {
 
 function EditableDayDetailScreen({ date, onboarding }: { date: string; onboarding?: string }) {
   const router = useRouter();
-  const navigation = useNavigation();
   const colors = useThemeColors();
   const toast = useToast();
-  /** Prevents beforeRemove from prompting when dismissal was triggered by a successful save/clear. */
-  const isSaving = useRef(false);
+  const [leaving, setLeaving] = useState(false);
 
   const { data: moods } = useLiveQuery(
     db
@@ -147,32 +145,17 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
     return selectedMoods.some((id, i) => id !== initial.moods[i]);
   }, [loaded, note, selectedMoods, initial]);
 
-  /**
-   * Q4 follow-up: intercept system-initiated dismiss (Android back gesture,
-   * iOS swipe-down, hardware back) and button dismissals so unsaved changes
-   * are not silently lost. When saving or clearing, isSaving bypasses this guard.
-   */
-  useEffect(() => {
-    const unsubscribe = navigation.addListener(
-      'beforeRemove',
-      (e: { preventDefault: () => void; data: { action: any } }) => {
-        if (!isDirty || isSaving.current) return;
-        e.preventDefault();
-        Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
-          { text: 'Keep editing', style: 'cancel' },
-          {
-            text: 'Discard',
-            style: 'destructive',
-            onPress: () => {
-              isSaving.current = true;
-              navigation.dispatch(e.data.action);
-            },
-          },
-        ]);
-      },
-    );
-    return unsubscribe;
-  }, [navigation, isDirty]);
+  const disablePrevention = usePreventRemove(isDirty && !leaving, ({ repeat }) => {
+    Alert.alert('Discard changes?', 'Your edits to this day will not be saved.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => { setLeaving(true); repeat(); } },
+    ]);
+  });
+
+  function allowDismissal() {
+    setLeaving(true);
+    disablePrevention();
+  }
 
   const toggleMood = (id: string) => setSelectedMoods((prev) => toggleSelection(prev, id));
 
@@ -232,7 +215,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
             .run();
         }
       });
-      isSaving.current = true;
+      allowDismissal();
       const continuation = afterEntrySave(onboarding);
       if (continuation) router.replace(continuation as Parameters<typeof router.replace>[0]);
       else if (router.canGoBack()) router.back();
@@ -256,7 +239,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
               tx.delete(dayEntryMoods).where(eq(dayEntryMoods.dayEntryDate, date)).run();
               tx.delete(dayEntries).where(eq(dayEntries.date, date)).run();
             });
-            isSaving.current = true;
+            allowDismissal();
             router.back();
           } catch (e) {
             console.error(e);

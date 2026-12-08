@@ -1,4 +1,4 @@
-import { ColorValue } from 'react-native';
+import type { ColorValue } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import { useThemeColors } from '../lib/theme';
 
@@ -17,5 +17,5 @@ type Props = {
  */
 export function IconSymbol({ name, size = 22, color }: Props) {
   const colors = useThemeColors();
-  return <Feather name={name} size={size} color={color ?? colors.text} />;
+  return <Feather name={name} size={size} style={{ color: color ?? colors.text }} />;
 }
