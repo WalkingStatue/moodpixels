@@ -13,6 +13,8 @@ async function hasChecksum(file: File, expected: string, signal: AbortSignal) {
       const chunk = await handle.readBytes(1024 * 1024);
       if (!chunk.length) return bytesToHex(hash.digest()) === expected;
       hash.update(chunk);
+      // Let the dialog render and process cancellation during verification.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
     }
     return false;
   } finally {
