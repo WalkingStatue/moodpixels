@@ -1,3 +1,10 @@
+# [0.2.0-preview.27](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.26...v0.2.0-preview.27) (2026-12-08)
+
+
+### Features
+
+* check Android APK releases and publish preview OTAs on GitHub ([f24fd06](https://github.com/WalkingStatue/moodpixels/commit/f24fd06c716b0803e449225d1bc9a529e0ac9c38))
+
 # [0.2.0-preview.26](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.25...v0.2.0-preview.26) (2026-12-07)
 
 
