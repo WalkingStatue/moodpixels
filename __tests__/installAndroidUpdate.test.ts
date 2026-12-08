@@ -61,3 +61,15 @@ it('deletes a download that fails checksum validation', async () => {
   expect(mockApk.delete).toHaveBeenCalledTimes(1);
   expect(startActivityAsync).not.toHaveBeenCalled();
 });
+
+it('allows cancellation while verifying the downloaded APK', async () => {
+  const controller = new AbortController();
+  const result = await downloadAndroidUpdate(candidate, controller.signal, () => {
+    setTimeout(() => controller.abort(), 0);
+  });
+
+  expect(result).toBeUndefined();
+  expect(controller.signal.aborted).toBe(true);
+  expect(mockApk.delete).toHaveBeenCalledTimes(1);
+  expect(startActivityAsync).not.toHaveBeenCalled();
+});
