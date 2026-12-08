@@ -8,6 +8,7 @@ type Props = {
   icon?: IconName;
   label: string;
   sublabel?: string;
+  wrapSublabel?: boolean;
   trailing?: React.ReactNode;
   showChevron?: boolean;
   onPress?: () => void;
@@ -30,6 +31,7 @@ export function ListRow({
   icon,
   label,
   sublabel,
+  wrapSublabel = false,
   trailing,
   showChevron = true,
   onPress,
@@ -59,7 +61,7 @@ export function ListRow({
           {label}
         </AppText>
         {sublabel ? (
-          <AppText variant="footnote" color="text-textMuted" className="mt-0.5" numberOfLines={1}>
+          <AppText variant="footnote" color="text-textMuted" className="mt-0.5" numberOfLines={wrapSublabel ? undefined : 1}>
             {sublabel}
           </AppText>
         ) : null}
