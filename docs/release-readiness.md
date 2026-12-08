@@ -66,7 +66,7 @@ even though the library itself has no native module.
 - Save and clear use synchronous Drizzle transactions with synchronous statements.
 - Restore uses the same transaction contract and imports new dates only, preserving existing days and mood definitions. This avoids destructive replacement and mixed mood joins.
 - New encrypted exports use envelope v2 with independent keys, mandatory authentication and authenticated security metadata. Legacy v1 import remains supported; its headers were not authenticated by the old format.
-- Native configuration, lockfile and removed/unknown dependency changes require a binary. CI and native builds use Node 22. Fingerprint runtime policy remains enabled; semantic-release owns app versioning.
+- Native configuration, lockfile and removed/unknown dependency changes require a binary. CI and native builds use Node 26 LTS. Fingerprint runtime policy remains enabled; semantic-release owns app versioning.
 - Notification channels are configured. Response deduplication uses delivery time rather than only the repeating request identifier.
 - Privacy information exists in Settings and public website source exists under website/.
 - The live public site is maintained in the separate WalkingStatue/moodpixels-site repository. Its GitHub Pages custom domain and enforced HTTPS were verified; /privacy/, /terms/ and /support/ each returned HTTP 200 on 3 October 2026.

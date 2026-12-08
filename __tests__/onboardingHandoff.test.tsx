@@ -48,7 +48,7 @@ it.each(['entry', 'backup', 'home'] as const)('waits for the root navigator befo
   expect(tree.root.findAllByType('LoadingState')).toHaveLength(1);
   await renderer.act(async () => {
     mockReady = true;
-    mockListeners.get('ready')!.forEach(callback => callback());
+    mockListeners.get('state')!.forEach(callback => callback());
   });
   expect(mockReplace).toHaveBeenCalledTimes(1);
   renderer.act(() => tree.unmount());

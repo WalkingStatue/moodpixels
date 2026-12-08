@@ -1,5 +1,5 @@
 import { View, Modal, TextInput, KeyboardAvoidingView, Platform, Pressable, Alert } from 'react-native';
-import { useRouter, useNavigation } from 'expo-router';
+import { useRouter, useNavigation, usePreventRemove } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { finishFreshMoodSetup, SEED_VERSION } from '../../../db/seed';
 import { restoreBackupRows } from '../../../db/restore';
@@ -36,7 +36,7 @@ import {
   recordBackup,
 } from '../../../lib/backupReminder';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function BackupScreen() {
   const router = useRouter();
@@ -67,29 +67,27 @@ export default function BackupScreen() {
 
   // Keep the persisted backup handoff until leaving, so a crash after the
   // SQLite commit cannot cause startup seeding to replace restored identities.
-  useEffect(() => {
-    let leaving = false;
-    const unsubscribeBlur = navigation.addListener('blur', () => { void restoreHandoffGate.close(); });
-    const unsubscribeRemove = navigation.addListener('beforeRemove', (event) => {
-      if (leaving) return;
-      event.preventDefault();
-      const importsFinished = restoreHandoffGate.close();
-      void (async () => {
-        await importsFinished;
-        const state = await AsyncStorage.getItem('moodpixels_onboarding');
-        if (state?.startsWith('handoff:backup:')) {
-          await finishFreshMoodSetup();
-          await AsyncStorage.setItem('moodpixels_onboarding', 'complete');
-        }
-        leaving = true;
-        navigation.dispatch(event.data.action);
-      })().catch((error) => {
-        console.error('Could not finish restore setup', error);
-        toast.error('Could not finish setup. Please try again.');
-      });
-    });
-    return () => { unsubscribeBlur(); unsubscribeRemove(); };
-  }, [navigation, toast]);
+  const [canLeave, setCanLeave] = useState(false);
+  const finishingRestore = useRef(false);
+  useEffect(() => navigation.addListener('blur', () => { void restoreHandoffGate.close(); }), [navigation]);
+  usePreventRemove(!canLeave, async ({ repeat }) => {
+    if (finishingRestore.current) return;
+    finishingRestore.current = true;
+    try {
+      await restoreHandoffGate.close();
+      const state = await AsyncStorage.getItem('moodpixels_onboarding');
+      if (state?.startsWith('handoff:backup:')) {
+        await finishFreshMoodSetup();
+        await AsyncStorage.setItem('moodpixels_onboarding', 'complete');
+      }
+      setCanLeave(true);
+      repeat();
+    } catch (error) {
+      finishingRestore.current = false;
+      console.error('Could not finish restore setup', error);
+      toast.error('Could not finish setup. Please try again.');
+    }
+  });
 
   const entryCount = loggedDays?.length ?? 0;
   const nudge = backupNudge({ lastBackupAt, entryCount });

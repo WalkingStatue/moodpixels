@@ -16,7 +16,7 @@ device; there is no account and no server.
 - 100% offline — local SQLite storage.
 
 ## Tech
-Expo SDK 57 · React Native 0.86 · expo-router · NativeWind v4 · Reanimated 4 ·
+Expo SDK 58 · React Native 0.88 · expo-router · NativeWind v4 · Reanimated 4 ·
 Drizzle ORM + expo-sqlite (`useLiveQuery`) · react-native-svg.
 
 ## Getting started

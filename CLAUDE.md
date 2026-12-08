@@ -8,7 +8,7 @@ A local-first "year in pixels" mood tracker. Each day is a colored cell in a
 logging streaks, and a per-month summary.
 
 ## Stack
-- **Expo SDK 57**, React Native 0.86, React 19, expo-router (file-based routing, typed routes).
+- **Expo SDK 58**, React Native 0.88, React 19, expo-router (file-based routing, typed routes).
 - **NativeWind v4** (Tailwind classes) for styling; **Reanimated 4** + gesture-handler for animation.
 - **Drizzle ORM** over **expo-sqlite**, with `useLiveQuery` for reactive reads.
 - Charts: hand-rolled (`components/MoodFrequencyChart.tsx`) over `react-native-svg`.
