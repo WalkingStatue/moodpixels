@@ -62,7 +62,8 @@ export default function PrivacyScreen() {
           <AppText variant="callout">Network use is limited to app updates</AppText>
           <AppText variant="caption" color="text-textMuted" className="mt-1.5">
             Installed builds can check for and download app updates. No mood entries or notes are
-            included in update requests. Version {version}.
+            included in update requests. On Android preview, optional release alerts use Firebase
+            Cloud Messaging to deliver notifications to your device. Version {version}.
           </AppText>
         </Card>
       </View>

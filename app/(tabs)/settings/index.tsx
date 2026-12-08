@@ -1,10 +1,11 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import type { File } from 'expo-file-system';
 import * as Application from 'expo-application';
-import { findAndroidUpdate } from '../../../lib/androidUpdate';
+import { findAndroidUpdate, type AndroidUpdate } from '../../../lib/androidUpdate';
 import * as Updates from 'expo-updates';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Linking, Platform, View } from 'react-native';
+import { Linking, Platform, Switch, View } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { db } from '../../../db/db';
 import { dayEntries } from '../../../db/schema';
@@ -12,6 +13,7 @@ import { Screen } from '../../../components/Screen';
 import { ScreenHeader } from '../../../components/ScreenHeader';
 import { AppText } from '../../../components/AppText';
 import { Card } from '../../../components/Card';
+import { UpdateDialog } from '../../../components/UpdateDialog';
 import { ListRow } from '../../../components/ListRow';
 import { ProfileCard } from '../../../components/ProfileCard';
 import { SectionLabel } from '../../../components/SectionLabel';
@@ -21,6 +23,7 @@ import { MONTH_NAMES, parseDate } from '../../../lib/grid';
 import { DEFAULT_DISPLAY_NAME, loadDisplayName } from '../../../lib/profile';
 import { useAppearance } from '../../../components/AppearanceProvider';
 import { themePreferenceLabel } from '../../../lib/appearance';
+import { loadUpdateAlertsEnabled, saveUpdateAlertsEnabled } from '../../../lib/updateNotifications';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -29,6 +32,76 @@ export default function SettingsScreen() {
   const toast = useToast();
   const [displayName, setDisplayName] = useState(DEFAULT_DISPLAY_NAME);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  const [update, setUpdate] = useState<'ota' | AndroidUpdate | null>(null);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const [updateActivity, setUpdateActivity] = useState<string | undefined>();
+  const [downloadCancelable, setDownloadCancelable] = useState(false);
+  const [downloadedApk, setDownloadedApk] = useState<File | undefined>();
+  const updateOperation = useRef<AbortController | null>(null);
+  const downloadsInApp = Platform.OS === 'android' && Updates.channel === 'preview';
+  const showUpdateAlerts = downloadsInApp && Constants.expoConfig?.extra?.previewPushEnabled === true;
+  const [updateAlerts, setUpdateAlerts] = useState<boolean | null>(null);
+  const [savingUpdateAlerts, setSavingUpdateAlerts] = useState(false);
+  const updateAlertsInFlight = useRef(false);
+
+  async function toggleUpdateAlerts(next: boolean) {
+    if (updateAlertsInFlight.current) return;
+    updateAlertsInFlight.current = true;
+    setSavingUpdateAlerts(true);
+    try {
+      if (await saveUpdateAlertsEnabled(next)) {
+        setUpdateAlerts(next);
+      } else {
+        toast.info('Allow notifications in Android Settings to receive update alerts');
+      }
+    } catch (error) {
+      console.warn('Could not change update alerts', error);
+      toast.error('Could not change update alerts');
+    } finally {
+      updateAlertsInFlight.current = false;
+      setSavingUpdateAlerts(false);
+    }
+  }
+
+  async function applyUpdate() {
+    if (!update || updateOperation.current) return;
+    const controller = new AbortController();
+    updateOperation.current = controller;
+    setUpdateError(null);
+    try {
+      if (update === 'ota') {
+        setUpdateActivity('Restarting MoodPixels…');
+        await Updates.reloadAsync();
+      } else if (downloadsInApp) {
+        const { downloadAndroidUpdate, installAndroidUpdate } = await import('../../../lib/installAndroidUpdate');
+        if (downloadedApk?.exists) {
+          setUpdateActivity('Opening Android installer…');
+          await installAndroidUpdate(downloadedApk);
+          setUpdate(null);
+        } else {
+          setUpdateActivity('Downloading update…');
+          setDownloadCancelable(true);
+          const apk = await downloadAndroidUpdate(update, controller.signal, (progress) => {
+            setUpdateActivity(progress === null || progress === 100 ? 'Verifying download…' : `Downloading update… ${progress}%`);
+          });
+          setDownloadedApk(apk);
+        }
+      } else {
+        await Linking.openURL(update.url);
+        setUpdate(null);
+      }
+    } catch (error) {
+      console.warn('Could not apply update', error);
+      if (!controller.signal.aborted) {
+        setUpdateError(update === 'ota' ? 'Could not restart. Please try again.' : 'Could not download or install the update. Please try again.');
+      }
+    } finally {
+      updateOperation.current = null;
+      setDownloadCancelable(false);
+      setUpdateActivity(undefined);
+    }
+  }
 
   const checkInFlight = useRef(false);
   const checkForUpdates = async () => {
@@ -39,6 +112,8 @@ export default function SettingsScreen() {
     if (checkInFlight.current) return;
     checkInFlight.current = true;
     setCheckingUpdate(true);
+    setUpdateError(null);
+    setDownloadedApk(undefined);
     try {
       let apkCheckFailed = false;
       const channel = Updates.channel;
@@ -46,10 +121,7 @@ export default function SettingsScreen() {
         try {
           const apk = await findAndroidUpdate(channel, Application.applicationId, Application.nativeBuildVersion);
           if (apk) {
-            Alert.alert('Android update available', `Download MoodPixels ${apk.version} and install it over your current app to keep your journal.`, [
-              { text: 'Later', style: 'cancel' },
-              { text: 'Download APK', onPress: () => Linking.openURL(apk.url).catch(() => toast.error('Could not open the APK download')) },
-            ]);
+            setUpdate(apk);
             return;
           }
         } catch (error) {
@@ -64,14 +136,7 @@ export default function SettingsScreen() {
         return;
       }
       await Updates.fetchUpdateAsync();
-      Alert.alert(
-        'Update ready',
-        'MoodPixels needs to restart to finish updating. Your data is untouched.',
-        [
-          { text: 'Later', style: 'cancel' },
-          { text: 'Restart', onPress: () => Updates.reloadAsync() },
-        ],
-      );
+      setUpdate('ota');
     } catch (e) {
       console.error('Update check failed', e);
       toast.error('Could not check for updates');
@@ -87,7 +152,10 @@ export default function SettingsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadDisplayName().then(setDisplayName);
-    }, []),
+      if (showUpdateAlerts) {
+        loadUpdateAlertsEnabled().then(setUpdateAlerts).catch(() => toast.error('Could not load update alerts'));
+      }
+    }, [showUpdateAlerts, toast]),
   );
 
   const { data: firstEntry } = useLiveQuery(
@@ -183,14 +251,41 @@ export default function SettingsScreen() {
             wrapSublabel
             onPress={checkingUpdate ? undefined : checkForUpdates}
             showChevron={!checkingUpdate}
-            last
+            last={!showUpdateAlerts}
           />
+          {showUpdateAlerts && (
+            <ListRow
+              icon="bell"
+              label="Update notifications"
+              sublabel="Get a notification when a preview update is released"
+              wrapSublabel
+              showChevron={false}
+              trailing={<Switch accessibilityLabel="Update notifications" disabled={savingUpdateAlerts || updateAlerts === null} value={updateAlerts ?? false} onValueChange={toggleUpdateAlerts} />}
+              last
+            />
+          )}
         </Card>
 
         <AppText variant="caption" color="text-textFaint" className="text-center mt-8">
           Your journal stays on this device. Backups go only where you choose to share them.
         </AppText>
       </View>
+      {update && (
+        <UpdateDialog
+          title={update === 'ota' ? 'Your update is ready' : 'Android update available'}
+          message={update === 'ota'
+            ? 'Restart MoodPixels to apply the update. Your journal stays on this device.'
+            : downloadedApk
+              ? 'The download is ready. Confirm the update in the Android installer.'
+              : `Install MoodPixels ${update.version} over your current app to keep your journal.`}
+          action={update === 'ota' ? 'Restart now' : downloadedApk ? 'Install update' : 'Download APK'}
+          busy={updateActivity}
+          error={updateError}
+          onAction={() => { void applyUpdate(); }}
+          onClose={() => setUpdate(null)}
+          onCancel={downloadCancelable ? () => updateOperation.current?.abort() : undefined}
+        />
+      )}
     </Screen>
   );
 }

@@ -147,6 +147,15 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "OTA baseline: $TAG ($RUNTIME)"
 
+      - name: Restore preview Firebase configuration for OTA
+        if: steps.ota_baseline.outcome == 'success' && steps.env_vars.outputs.channel == 'preview'
+        env:
+          FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
+        run: |
+          if [[ -n "$FIREBASE_ANDROID_CONFIG_BASE64" ]]; then
+            printf '%s' "$FIREBASE_ANDROID_CONFIG_BASE64" | base64 --decode > google-services.json
+          fi
+
       - name: Publish Android preview OTA on GitHub
         if: steps.ota_baseline.outcome == 'success' && steps.env_vars.outputs.channel == 'preview'
         env:
@@ -247,6 +256,30 @@ jobs:
             release-assets/app-release.apk \
             release-assets/moodpixels-build-identity.json \
             --clobber
+
+  notify_preview_release:
+    name: Notify opted-in Android preview installs
+    needs: [release, publish_android_artifacts]
+    if: >-
+      ${{ always() && !cancelled() && needs.release.result == 'success' &&
+        needs.release.outputs.released == 'true' && needs.release.outputs.channel == 'preview' &&
+        (needs.release.outputs.build_apk == 'false' || needs.publish_android_artifacts.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.release_ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Send preview update notification
+        env:
+          FCM_SENDER_BASE64: ${{ secrets.FCM_SENDER_BASE64 }}
+          FIREBASE_ANDROID_CONFIG_BASE64: ${{ secrets.FIREBASE_ANDROID_CONFIG_BASE64 }}
+          RELEASE_TAG: v${{ needs.release.outputs.version }}
+        run: node scripts/send-preview-update-notification.js
 
   # Keep release-history synchronization independent of delivery. A failed
   # back-sync must never suppress an APK that semantic-release has already

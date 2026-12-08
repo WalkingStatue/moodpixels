@@ -1,6 +1,8 @@
 const repository = 'WalkingStatue/moodpixels';
 const pageSize = 30;
 
+export type AndroidUpdate = { version: string; url: string; sha256: string };
+
 type Release = {
   tag_name: string;
   draft: boolean;
@@ -18,7 +20,7 @@ export async function findAndroidUpdate(
   channel: 'preview' | 'production',
   packageName: string | null,
   build: string | null,
-) {
+): Promise<AndroidUpdate | null> {
   const installed = Number(build);
   if (!packageName || !Number.isSafeInteger(installed) || installed < 1) {
     throw new Error('Installed Android build identity unavailable');
@@ -41,11 +43,11 @@ export async function findAndroidUpdate(
         const identity = await readJson(`${base}/moodpixels-build-identity.json`, controller.signal);
         if (identity.schemaVersion !== 1 || identity.channel !== channel || identity.packageName !== packageName ||
             identity.versionName !== version || !Number.isSafeInteger(identity.versionCode) ||
-            identity.versionCode < 1) {
+            identity.versionCode < 1 || typeof identity.apkSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(identity.apkSha256)) {
           throw new Error('Unexpected Android release identity');
         }
         return identity.versionCode > installed
-          ? { version, url: `${base}/app-release.apk` }
+          ? { version, url: `${base}/app-release.apk`, sha256: identity.apkSha256 }
           : null;
       }
       if (releases.length < pageSize) return null;
