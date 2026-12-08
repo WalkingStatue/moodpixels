@@ -23,6 +23,10 @@ jobs:
       EXPECTED_OTA_RUNTIME: ${{ inputs.expected_runtime }}
     hooks:
       before_update:
+        - run: |
+            if [ -n "${MOODPIXELS_GOOGLE_SERVICES_FILE:-}" ]; then
+              cp "$MOODPIXELS_GOOGLE_SERVICES_FILE" google-services.json
+            fi
         - run: node scripts/ota-runtime-guard.js verify
     params:
       platform: android

@@ -1,3 +1,6 @@
+const { existsSync } = require('node:fs');
+const { join } = require('node:path');
+
 module.exports = ({ config }) => {
   const variant = process.env.APP_VARIANT ?? 'development';
   const channel = process.env.APP_UPDATE_CHANNEL
@@ -6,6 +9,7 @@ module.exports = ({ config }) => {
     throw new Error(`Unsupported APP_UPDATE_CHANNEL: ${channel}`);
   }
 
+  const previewPushEnabled = channel === 'preview' && existsSync(join(__dirname, 'google-services.json'));
   const isDevelopment = variant === 'development';
   const packageName = isDevelopment
     ? 'com.walkingstatuesteam.moodpixels.dev'
@@ -21,10 +25,15 @@ module.exports = ({ config }) => {
     name: isDevelopment ? 'MoodPixels Dev' : config.name,
     icon: isDevelopment ? './assets/images/icon-dark.png' : config.icon,
     scheme: isDevelopment ? 'moodpixels-dev' : config.scheme,
+    extra: { ...config.extra, ...(previewPushEnabled ? { previewPushEnabled: true } : {}) },
     android: {
       ...config.android,
       package: packageName,
       versionCode,
+      ...(previewPushEnabled ? { googleServicesFile: './google-services.json' } : {}),
+      ...(channel === 'preview' ? {
+        permissions: [...(config.android?.permissions ?? []), 'android.permission.REQUEST_INSTALL_PACKAGES'],
+      } : {}),
       adaptiveIcon: {
         ...config.android?.adaptiveIcon,
         backgroundColor: isDevelopment ? '#291D36' : config.android?.adaptiveIcon?.backgroundColor,

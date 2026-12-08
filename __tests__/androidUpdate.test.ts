@@ -5,7 +5,7 @@ const signed = {
   tag_name: 'v0.2.0-preview.25', draft: false,
   assets: ['app-release.apk', 'moodpixels-build-identity.json'].map(name => ({ name, state: 'uploaded' })),
 };
-const identity = { channel: 'preview', schemaVersion: 1, versionName: '0.2.0-preview.25', versionCode: 1000031, packageName };
+const identity = { channel: 'preview', schemaVersion: 1, versionName: '0.2.0-preview.25', versionCode: 1000031, packageName, apkSha256: 'a'.repeat(64) };
 const originalFetch = global.fetch;
 const fetchMock = jest.fn();
 beforeEach(() => { global.fetch = fetchMock; fetchMock.mockReset(); });
@@ -20,6 +20,7 @@ test('looks past OTA-only releases and other channels to find the next APK', asy
   respond(identity);
   const update = await findAndroidUpdate('preview', packageName, '1000030');
   expect(update?.url).toBe('https://github.com/WalkingStatue/moodpixels/releases/download/v0.2.0-preview.25/app-release.apk');
+  expect(update?.sha256).toBe(identity.apkSha256);
   expect(fetchMock.mock.calls[1][0]).toContain('page=2');
 });
 
