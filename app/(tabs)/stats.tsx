@@ -16,7 +16,6 @@ import { AppText } from '../../components/AppText';
 import { Card } from '../../components/Card';
 import { StatTile } from '../../components/StatTile';
 import { SectionLabel } from '../../components/SectionLabel';
-import { SummaryRow } from '../../components/SummaryRow';
 import { PeriodSelector } from '../../components/PeriodSelector';
 import { EmptyState } from '../../components/EmptyState';
 import { MoodFace, labelToEmotion } from '../../components/MoodFace';
@@ -141,19 +140,18 @@ export default function StatsScreen() {
 
   /** Most-logged primary mood in the selected month. */
   const mostCommon = useMemo(() => {
-    const tally: Record<string, { count: number; colorHex: string; emotion: string | null }> = {};
+    const tally = new Map<string, { count: number; colorHex: string; emotion: string | null }>();
     for (const date of monthDates) {
       const mood = primaryByDate[date];
-      if (!mood) continue; // Note-only days count as logs, but have no mood score.
-      if (!tally[mood.label]) {
-        tally[mood.label] = { count: 0, colorHex: mood.colorHex, emotion: mood.emotion };
-      }
-      tally[mood.label].count += 1;
+      if (!mood) continue;
+      const previous = tally.get(mood.label);
+      if (previous) previous.count += 1;
+      else tally.set(mood.label, { count: 1, colorHex: mood.colorHex, emotion: mood.emotion });
     }
-    const ranked = Object.entries(tally).sort((a, b) => b[1].count - a[1].count);
+    const ranked = Array.from(tally).sort((a, b) => b[1].count - a[1].count);
     if (ranked.length === 0) return null;
     const [label, info] = ranked[0];
-    return { label, ...info };
+    return { label, ...info, tied: ranked[1]?.[1].count === info.count };
   }, [monthDates, primaryByDate]);
 
   const monthlyMap = useMemo(() => {
@@ -167,6 +165,7 @@ export default function StatsScreen() {
   }, [primaryByDate]);
 
   const miniCellSize = cellSizeFor(windowWidth - 72, 31, 1);
+  const monthLength = daysInMonth(year, month);
   const monthName = MONTH_NAMES[month - 1];
   const emotionOf = (label: string, emotion: string | null): EmotionName =>
     (emotion as EmotionName | null) ?? labelToEmotion(label) ?? 'normal';
@@ -196,11 +195,47 @@ export default function StatsScreen() {
           className="mb-4"
         />
 
+        <Card className="p-4 mb-4">
+          {mostCommon ? (
+            <View className="flex-row items-center gap-3 mb-4">
+              <MoodFace emotion={emotionOf(mostCommon.label, mostCommon.emotion)} color={mostCommon.colorHex} size={52} />
+              <View className="flex-1">
+                <AppText variant="title2">{mostCommon.label}</AppText>
+                <AppText variant="footnote" color="text-textMuted">
+                  {mostCommon.tied ? 'Tied for most frequent' : 'Most frequent main mood'} · {mostCommon.count} {mostCommon.count === 1 ? 'day' : 'days'}
+                </AppText>
+              </View>
+            </View>
+          ) : (
+            <AppText variant="footnote" color="text-textMuted" className="mb-3">
+              {monthDates.length ? 'You saved notes this month. Days with a mood appear in colour.' : 'Your first mood this month will colour its day below.'}
+            </AppText>
+          )}
+          <View accessible accessibilityLabel={`Daily mood colours for ${monthName}, ${monthScores.length} days with moods`}>
+            <View className="flex-row gap-px">
+              {Array.from({ length: monthLength }, (_, index) => {
+                const date = dateKey(year, month, index + 1);
+                const mood = primaryByDate[date];
+                return (
+                  <View key={date} className="h-6 flex-1" style={{
+                    backgroundColor: mood?.colorHex ?? colors.gridEmpty,
+                    opacity: date > today ? 0.35 : 1,
+                  }} />
+                );
+              })}
+            </View>
+            <View className="flex-row justify-between mt-1">
+              <AppText variant="caption" color="text-textMuted">1 {monthName}</AppText>
+              <AppText variant="caption" color="text-textMuted">{monthLength} {monthName}</AppText>
+            </View>
+          </View>
+        </Card>
+
         {/* Headline metrics */}
         <View className="flex-row border-y border-borderStrong py-3">
-          <StatTile label="Streak" value={streaks.current} icon="zap" countUp />
-          <StatTile label="Best" value={streaks.longest} icon="award" countUp />
-          <StatTile label="Logs" value={monthDates.length} icon="calendar" countUp />
+          <StatTile label="Streak" value={streaks.current} icon="zap" />
+          <StatTile label="Best" value={streaks.longest} icon="award" />
+          <StatTile label="Logs" value={monthDates.length} icon="calendar" />
         </View>
 
         {/* ── F1: how the month felt ─────────────────────────────────────── */}
@@ -209,7 +244,7 @@ export default function StatsScreen() {
           <Card>
             <EmptyState
               icon="trending-up"
-              title={`Nothing logged in ${monthName}`}
+              title={`No mood trend for ${monthName} yet`}
               message="Log a few days and the trend appears here."
             />
           </Card>
@@ -244,32 +279,6 @@ export default function StatsScreen() {
             <Button title="Preview monthly review" variant="secondary" adaptiveHeight onPress={() => router.push('/monthly-review')} />
           </Card>
         )}
-        {/* Month summary */}
-        <SectionLabel className="mt-8">Summary</SectionLabel>
-        {mostCommon ? (
-          <SummaryRow
-            kicker="Most common"
-            value={mostCommon.label}
-            badge={`${mostCommon.count} ${mostCommon.count === 1 ? 'day' : 'days'}`}
-            accentHex={mostCommon.colorHex}
-            leading={
-              <MoodFace
-                emotion={emotionOf(mostCommon.label, mostCommon.emotion)}
-                color={mostCommon.colorHex}
-                size={34}
-              />
-            }
-          />
-        ) : (
-          <Card>
-            <EmptyState
-              icon="calendar"
-              title={`Nothing logged in ${monthName}`}
-              message="Log a day and its summary appears here."
-            />
-          </Card>
-        )}
-
         {/* ── F2: by weekday ─────────────────────────────────────────────── */}
         {monthScores.length > 0 ? (
           <>
@@ -333,32 +342,6 @@ export default function StatsScreen() {
             </Card>
           </>
         ) : null}
-
-        {/* The selected month, day by day */}
-        <SectionLabel className="mt-8">{monthName} at a glance</SectionLabel>
-        <Card className="px-4 py-4">
-          <View className="flex-row flex-wrap">
-            {Array.from({ length: daysInMonth(year, month) }, (_, i) => i + 1).map((day) => {
-              const date = dateKey(year, month, day);
-              const mood = primaryByDate[date];
-              return (
-                <View
-                  key={date}
-                  style={{
-                    width: miniCellSize,
-                    height: miniCellSize,
-                    backgroundColor: mood ? mood.colorHex : colors.gridEmpty,
-                    marginRight: 2,
-                    marginBottom: 2,
-                    borderRadius: 3,
-                    // Future days in the current month read as "not yet", not "missed".
-                    opacity: mood || date <= today ? 1 : 0.35,
-                  }}
-                />
-              );
-            })}
-          </View>
-        </Card>
 
         {/* Frequency across all time */}
         <SectionLabel className="mt-8">Mood frequency</SectionLabel>
