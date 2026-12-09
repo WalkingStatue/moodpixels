@@ -130,7 +130,7 @@ export default function NotesScreen() {
                       <MoodFace emotion={faces[0].emotion} color={faces[0].colorHex} size={28} />
                     ) : null}
                     <View className="flex-1 ml-2">
-                      <AppText variant="caption" color="text-textMuted" >
+                      <AppText variant="caption" color="text-textMuted">
                         {longDate(result.date)}
                         {result.moods.length > 0 ? ` · ${result.moods.join(', ')}` : ''}
                       </AppText>

@@ -1,4 +1,4 @@
-import { Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
+import { Pressable, PressableProps, StyleProp, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
@@ -73,8 +73,8 @@ export function PressableScale({
       }}
       {...rest}
     >
-      <Animated.View style={[animatedStyle, style]} className={className}>
-        {children}
+      <Animated.View style={animatedStyle}>
+        <View className={className} style={style}>{children}</View>
       </Animated.View>
     </Pressable>
   );
