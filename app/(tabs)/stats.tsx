@@ -195,7 +195,7 @@ export default function StatsScreen() {
                 ? `You logged ${reviewDays} ${reviewDays === 1 ? 'day' : 'days'} in ${MONTH_NAMES[Number(reviewMonth.slice(5)) - 1]}.`
                 : 'See how two months of moods and notes look side by side.'}
             </AppText>
-            <Button title="Preview monthly review" variant="secondary" adaptiveHeight onPress={() => router.push('/plus')} />
+            <Button title="Preview monthly review" variant="secondary" adaptiveHeight onPress={() => router.push('/monthly-review')} />
           </Card>
         )}
         <PeriodSelector
