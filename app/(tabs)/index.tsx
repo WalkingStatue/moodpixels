@@ -32,12 +32,12 @@ import {
   DAYS_IN_LONGEST_MONTH,
   weekdayInitials,
   WEEKDAY_INITIALS,
+  WEEKDAY_NAMES,
   describeDay,
   addDays,
   dateKey,
   daysInMonth,
   isRealDate,
-  longDate,
   monthStartOffset,
   parseDate,
   shortDate,
@@ -245,14 +245,15 @@ export default function HomeScreen() {
   // ── Day ─────────────────────────────────────────────────────────────────
   const renderDay = () => {
     const isToday = selectedDate === today;
+    const currentDate = parseDate(selectedDate);
     const moods = dayMoods[selectedDate] ?? [];
     const note = noteByDate[selectedDate];
 
     return (
       <View className="px-screen">
         <PeriodSelector
-          title={longDate(selectedDate)}
-          badge={isToday ? 'Today' : undefined}
+          title={`${WEEKDAY_NAMES[currentDate.getDay()]}, ${shortDate(selectedDate)}`}
+          badge={`${isToday ? 'Today · ' : ''}${currentDate.getFullYear()}`}
           onTitlePress={() => setDayPickerOpen(true)}
           onPrev={() => setSelectedDate((d) => addDays(d, -1))}
           onNext={() => setSelectedDate((d) => addDays(d, 1))}
@@ -481,7 +482,7 @@ export default function HomeScreen() {
   return (
     <Screen>
       <ScreenHeader
-        title="Mood journal"
+        title="Journal"
         action={{ icon: 'share', onPress: share, a11yLabel: 'Share this view as an image' }}
         secondaryAction={{ icon: 'download', onPress: saveImage, a11yLabel: 'Save image to photos' }}
       />

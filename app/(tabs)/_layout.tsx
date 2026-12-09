@@ -23,13 +23,13 @@ export default function TabLayout() {
           borderTopWidth: 1,
           borderTopColor: colors.borderStrong,
           height: TAB_BAR_HEIGHT + insets.bottom,
-          paddingBottom: insets.bottom + 8,
-          paddingTop: 8,
+          paddingBottom: insets.bottom + 2,
+          paddingTop: 2,
           elevation: 0,
         },
         tabBarActiveBackgroundColor: colors.accentSoft,
-        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
-        tabBarItemStyle: { paddingVertical: 2, marginHorizontal: 4, borderRadius: 10 },
+        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16 },
+        tabBarItemStyle: { marginHorizontal: 4, borderRadius: 10 },
       }}
     >
       <Tabs.Screen
