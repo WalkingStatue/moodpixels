@@ -4,14 +4,22 @@ import { Redirect, useRouter } from 'expo-router';
 import { AppText } from '../components/AppText';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { ListRow } from '../components/ListRow';
+import { IconSymbol } from '../components/IconSymbol';
 import { MoodFace } from '../components/MoodFace';
+import { PressableScale } from '../components/PressableScale';
 import { Screen } from '../components/Screen';
 import { ScreenHeader } from '../components/ScreenHeader';
-import { plusPreviewAvailable } from '../lib/plusPreview';
+import { plusAccents, plusPreviewAvailable } from '../lib/plusPreview';
+import { useThemeColors } from '../lib/theme';
+
+const SAMPLE_MONTHS = [
+  { label: 'September', logged: 18, total: 30 },
+  { label: 'August', logged: 12, total: 31 },
+] as const;
 
 export default function PlusScreen() {
   const router = useRouter();
+  const colors = useThemeColors();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
 
   if (!plusPreviewAvailable) return <Redirect href="/" />;
@@ -22,45 +30,74 @@ export default function PlusScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <ScreenHeader title="MoodPixels Plus" compact onBack={skip} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="px-screen pb-6">
-        <View className="items-center py-5">
-          <View className="flex-row items-center gap-3 mb-4" accessible={false}>
-            <MoodFace emotion="calm" faceStyle="pixel" size={50} />
-            <MoodFace emotion="happy" faceStyle="doodle" size={64} />
-            <MoodFace emotion="dynamic" size={50} />
-          </View>
-          <AppText variant="title2" className="text-center">Get more from your journal</AppText>
-          <AppText color="text-textMuted" className="text-center mt-2">
-            Pay once for Plus and help fund future MoodPixels updates.
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerClassName="px-screen pb-6 gap-4">
+        <View className="pt-3 pb-1">
+          <AppText variant="title1">A closer look at your moods</AppText>
+          <AppText color="text-textMuted" className="mt-2">
+            See how your months compare and make MoodPixels feel more like yours.
           </AppText>
         </View>
-        <Card>
-          <ListRow
-            icon="bar-chart-2"
-            label="Monthly review"
-            sublabel="Compare months and revisit the notes you wrote."
-            wrapSublabel
+
+        <Card className="overflow-hidden">
+          <View className="bg-accentSoft px-4 py-4 gap-3">
+            <View className="gap-1">
+              <AppText variant="title3">Monthly review</AppText>
+              <AppText variant="caption" color="text-textMuted">Sample · Days logged</AppText>
+            </View>
+            {SAMPLE_MONTHS.map(({ label, logged, total }) => (
+              <View
+                key={label}
+                accessible
+                accessibilityLabel={`${label}, ${logged} of ${total} days logged`}
+                className="gap-1.5"
+              >
+                <View className="flex-row justify-between gap-2 flex-wrap">
+                  <AppText variant="footnote">{label}</AppText>
+                  <AppText variant="footnote" weight="semibold">{logged} of {total}</AppText>
+                </View>
+                <View className="h-2.5 rounded-full bg-surface overflow-hidden">
+                  <View
+                    className="h-full bg-accent rounded-full"
+                    style={{ width: `${logged / total * 100}%` }}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+          <PressableScale
+            accessibilityRole="button"
+            className="flex-row items-center gap-2 px-4 py-3.5"
             onPress={() => router.push({ pathname: '/monthly-review', params: { fromOffer: 'true' } })}
-          />
-          <ListRow
-            icon="smile"
-            label="New face styles"
-            sublabel="Give your profile a Pixel or Doodle face."
-            wrapSublabel
-          />
-          <ListRow
-            icon="sliders"
-            label="Custom accents"
-            sublabel="Choose a colour for buttons, tabs and highlights."
-            wrapSublabel
-            last
-          />
+          >
+            <AppText variant="callout" color="text-accent" className="flex-1">Explore the monthly review</AppText>
+            <IconSymbol name="chevron-right" color={colors.accent} size={20} />
+          </PressableScale>
+        </Card>
+
+        <Card className="p-4 gap-3">
+          <View className="gap-1">
+            <AppText variant="title3">Faces and colours</AppText>
+            <AppText variant="footnote" color="text-textMuted">
+              Try Pixel and Doodle faces and choose a colour for buttons, tabs and highlights.
+            </AppText>
+          </View>
+          <View className="flex-row flex-wrap items-center justify-between gap-3">
+            <View className="flex-row items-center gap-2" accessible accessibilityLabel="Pixel and Doodle face samples">
+              <MoodFace emotion="calm" faceStyle="pixel" size={42} />
+              <MoodFace emotion="happy" faceStyle="doodle" size={42} />
+            </View>
+            <View className="flex-row flex-wrap items-center gap-2" accessible accessibilityLabel="Lavender, Ocean, Peach and Forest accent colours">
+              {plusAccents.map(({ name, color }) => (
+                <View key={name} className="w-5 h-5 rounded-full" style={{ backgroundColor: color }} />
+              ))}
+            </View>
+          </View>
         </Card>
       </ScrollView>
 
       <View className="px-screen pt-3 gap-1 border-t border-border bg-background">
         <AppText variant="caption" color="text-textMuted" className="text-center mb-2">
-          Preview only · Checkout is unavailable
+          Pay once and help fund future updates.
         </AppText>
         <Button title="Preview one-time purchase" adaptiveHeight fullWidth onPress={() => setCheckoutOpen(true)} />
         <Button title="Skip" variant="ghost" adaptiveHeight fullWidth onPress={skip} />
