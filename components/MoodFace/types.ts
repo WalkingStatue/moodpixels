@@ -118,7 +118,10 @@ export interface FacePalette {
 
 export type MoodFaceVariant = '3d' | 'flat';
 
+export type FaceStyle = 'classic' | 'pixel' | 'doodle';
+
 export interface MoodFaceProps {
+  faceStyle?: FaceStyle;
   /** The emotion to render. */
   emotion: EmotionName;
   /** Override the default face color (normally the mood's `colorHex`). */
