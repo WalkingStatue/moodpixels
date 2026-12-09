@@ -2,7 +2,6 @@ import { View } from 'react-native';
 
 import { AppText } from './AppText';
 import { PressableScale } from './PressableScale';
-import { useResolvedScheme, useThemeColors } from '../lib/theme';
 
 type Props<T extends string> = {
   options: readonly { value: T; label: string }[];
@@ -11,18 +10,10 @@ type Props<T extends string> = {
   className?: string;
 };
 
-/**
- * Segmented control — one row of mutually exclusive scopes.
- *
- * The selected pill is inset from the track on all four sides, which is what
- * keeps four segments from reading as one crowded bar.
- */
+/** Underlined tabs for switching between journal periods. */
 export function Segmented<T extends string>({ options, value, onChange, className = '' }: Props<T>) {
-  const colors = useThemeColors();
-  const colorScheme = useResolvedScheme();
-
   return (
-    <View className={`flex-row bg-surfaceAlt rounded-full p-1.5 ${className}`}>
+    <View className={`flex-row border-b border-borderStrong ${className}`}>
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -31,27 +22,18 @@ export function Segmented<T extends string>({ options, value, onChange, classNam
             onPress={() => onChange(option.value)}
             haptic
             activeScale={0.97}
-            style={
-              active && colorScheme === 'light'
-                ? {
-                    shadowColor: colors.shadow,
-                    shadowOffset: { width: 0, height: 1 },
-                    shadowOpacity: 0.06,
-                    shadowRadius: 4,
-                    elevation: 1,
-                  }
-                : undefined
-            }
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             // `flex-1` has to go on the OUTER pressable — that is the element
             // this flex row lays out. On the inner view it silently does
             // nothing and the segments hug their text.
             containerClassName="flex-1 mx-0.5"
-            className={`h-10 rounded-full items-center justify-center ${active ? 'bg-surface' : ''}`}
+            className={`min-h-12 py-2 border-b-2 items-center justify-center ${active ? 'border-accent' : 'border-transparent'}`}
           >
             <AppText
               variant="footnote"
               weight={active ? 'semibold' : 'medium'}
-              color={active ? 'text-text' : 'text-textMuted'}
+              color={active ? 'text-accent' : 'text-textMuted'}
             >
               {option.label}
             </AppText>

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { AppText } from './AppText';
-import { Card } from './Card';
 import { IconSymbol, IconName } from './IconSymbol';
 import { useThemeColors } from '../lib/theme';
 
@@ -29,11 +28,11 @@ type Props = {
   icon?: IconName;
   countUp?: boolean;
   suffix?: string;
-  /** Tint of the icon circle. Defaults to the accent tint. */
+  /** Tint of the icon. Defaults to the accent tint. */
   tone?: 'accent' | 'danger';
 };
 
-/** Metric card: tinted icon circle, big number, uppercase caption. */
+/** One metric in the Insights summary row. */
 export function StatTile({ label, value, icon, countUp = false, suffix, tone = 'accent' }: Props) {
   const colors = useThemeColors();
   const numeric = typeof value === 'number';
@@ -41,10 +40,10 @@ export function StatTile({ label, value, icon, countUp = false, suffix, tone = '
   const display = numeric ? (countUp ? animated : value) : value;
 
   return (
-    <Card className="flex-1 px-4 py-5 items-center">
+    <View className="flex-1 px-2 py-1 items-start">
       {icon ? (
         <View
-          className={`w-11 h-11 rounded-full items-center justify-center mb-3 ${
+          className={`w-7 h-7 rounded-md items-center justify-center mb-1 ${
             tone === 'danger' ? 'bg-dangerSoft' : 'bg-accentSoft'
           }`}
         >
@@ -52,7 +51,7 @@ export function StatTile({ label, value, icon, countUp = false, suffix, tone = '
         </View>
       ) : null}
 
-      <AppText variant="title1" className="text-center">
+      <AppText variant="title1">
         {display}
         {suffix ? (
           <AppText variant="callout" color="text-textMuted">
@@ -61,9 +60,9 @@ export function StatTile({ label, value, icon, countUp = false, suffix, tone = '
         ) : null}
       </AppText>
 
-      <AppText variant="label" color="text-textMuted" className="mt-1 text-center">
+      <AppText variant="label" color="text-textMuted" className="mt-1">
         {label}
       </AppText>
-    </Card>
+    </View>
   );
 }

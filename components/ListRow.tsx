@@ -26,7 +26,7 @@ type Props = {
   testID?: string;
 };
 
-/** Settings row: tinted round icon tile, label + sublabel, trailing + chevron. */
+/** Settings row: icon tile, label + sublabel, trailing + chevron. */
 export function ListRow({
   icon,
   label,
@@ -48,8 +48,8 @@ export function ListRow({
     >
       {icon ? (
         <View
-          className={`w-10 h-10 rounded-full items-center justify-center mr-3.5 ${
-            destructive ? 'bg-dangerSoft' : 'bg-accentSoft'
+          className={`w-9 h-10 rounded-md items-center justify-center mr-3 ${
+            destructive ? 'bg-dangerSoft' : 'bg-surfaceAlt'
           }`}
         >
           <IconSymbol name={icon} size={19} color={destructive ? colors.danger : colors.accent} />
@@ -57,7 +57,7 @@ export function ListRow({
       ) : null}
 
       <View className="flex-1">
-        <AppText variant="callout" color={destructive ? 'text-danger' : 'text-text'} numberOfLines={1}>
+        <AppText variant="callout" color={destructive ? 'text-danger' : 'text-text'}>
           {label}
         </AppText>
         {sublabel ? (

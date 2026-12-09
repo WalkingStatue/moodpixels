@@ -24,7 +24,7 @@ type Props = {
 /** Small rounded count/status pill — "5 Total", "12 Days", "English". */
 export function Badge({ label, tone = 'accent', className = '' }: Props) {
   return (
-    <View className={`px-2.5 py-1 rounded-full ${CONTAINER[tone]} ${className}`}>
+    <View className={`px-2.5 py-1 rounded-md ${CONTAINER[tone]} ${className}`}>
       <AppText variant="caption" color={LABEL[tone]}>
         {label}
       </AppText>

@@ -26,25 +26,25 @@
  */
 @layer base {
   :root {
-    --background: 249 246 240;      /* #F9F6F0 warm neutral base */
-    --surface: 255 255 255;         /* #FFFFFF cards / rows */
-    --surface-sunken: 241 238 232;  /* #F1EEE8 wells behind cards */
-    --surface-alt: 244 242 237;     /* #F4F2ED inputs / subtle fills */
-    --border: 232 230 224;          /* #E8E6E0 hairline dividers */
-    --border-strong: 214 211 203;   /* #D6D3CB emphasised outlines */
-    --text: 24 24 27;               /* #18181B near-black */
-    --text-muted: 113 113 122;      /* #71717A */
-    --text-faint: 161 161 170;      /* #A1A1AA placeholders */
-    --accent: 26 127 114;           /* #1A7F72 teal accent */
-    --accent-soft: 228 240 238;     /* #E4F0EE accent tint on light bg */
-    --accent-contrast: 255 255 255; /* on-accent text/icon */
-    --danger: 220 38 38;            /* #DC2626 */
-    --danger-soft: 252 233 233;     /* #FCE9E9 */
-    --success: 22 163 74;           /* #16A34A */
-    --badge-bg: 228 240 238;        /* #E4F0EE pill background */
-    --badge-text: 20 103 92;        /* #14675C pill label */
-    --chart-grid: 232 230 224;      /* #E8E6E0 axis / rule lines */
-    --grid-empty: 234 231 225;      /* #EAE7E1 empty past cell */
-    --shadow: 0 0 0;                /* neutral shadow (used with alpha) */
+    --background: 248 245 235;
+    --surface: 255 252 244;
+    --surface-sunken: 234 230 216;
+    --surface-alt: 240 237 223;
+    --border: 215 210 193;
+    --border-strong: 168 164 143;
+    --text: 40 44 37;
+    --text-muted: 86 94 80;
+    --text-faint: 98 107 92;
+    --accent: 55 94 68;
+    --accent-soft: 224 234 215;
+    --accent-contrast: 255 255 255;
+    --danger: 173 57 54;
+    --danger-soft: 249 225 218;
+    --success: 56 105 63;
+    --badge-bg: 224 234 215;
+    --badge-text: 48 83 57;
+    --chart-grid: 215 210 193;
+    --grid-empty: 225 223 207;
+    --shadow: 24 28 24;
   }
 }

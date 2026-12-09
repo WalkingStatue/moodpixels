@@ -187,17 +187,6 @@ export default function StatsScreen() {
       <ScreenHeader title="Insights" subtitle="How your months have felt" />
 
       <View className="px-screen">
-        {plusPreviewAvailable && (
-          <Card className="mb-4 px-4 py-4 gap-2">
-            <AppText variant="callout">Monthly review</AppText>
-            <AppText color="text-textMuted">
-              {reviewDays > 0
-                ? `You logged ${reviewDays} ${reviewDays === 1 ? 'day' : 'days'} in ${MONTH_NAMES[Number(reviewMonth.slice(5)) - 1]}.`
-                : 'See how two months of moods and notes look side by side.'}
-            </AppText>
-            <Button title="Preview monthly review" variant="secondary" adaptiveHeight onPress={() => router.push('/monthly-review')} />
-          </Card>
-        )}
         <PeriodSelector
           title={monthName}
           badge={`${year}`}
@@ -208,7 +197,7 @@ export default function StatsScreen() {
         />
 
         {/* Headline metrics */}
-        <View className="flex-row" style={{ gap: 12 }}>
+        <View className="flex-row border-y border-borderStrong py-3">
           <StatTile label="Streak" value={streaks.current} icon="zap" countUp />
           <StatTile label="Best" value={streaks.longest} icon="award" countUp />
           <StatTile label="Logs" value={monthDates.length} icon="calendar" countUp />
@@ -244,6 +233,17 @@ export default function StatsScreen() {
           </Card>
         )}
 
+        {plusPreviewAvailable && (
+          <Card className="mt-5 px-4 py-4 gap-2">
+            <AppText variant="callout">Monthly review</AppText>
+            <AppText color="text-textMuted">
+              {reviewDays > 0
+                ? `You logged ${reviewDays} ${reviewDays === 1 ? 'day' : 'days'} in ${MONTH_NAMES[Number(reviewMonth.slice(5)) - 1]}.`
+                : 'See how two months of moods and notes look side by side.'}
+            </AppText>
+            <Button title="Preview monthly review" variant="secondary" adaptiveHeight onPress={() => router.push('/monthly-review')} />
+          </Card>
+        )}
         {/* Month summary */}
         <SectionLabel className="mt-8">Summary</SectionLabel>
         {mostCommon ? (

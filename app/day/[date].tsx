@@ -295,9 +295,9 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
       </View>
 
       {/* Header */}
-      <View className="flex-row items-center px-screen py-2">
+      <View className="flex-row items-center mx-screen pt-2 pb-4 mb-3 border-b border-borderStrong">
         <View className="flex-1">
-          <AppText variant="title3">{date ? formatDate(date) : ''}</AppText>
+          <AppText variant="title2">{date ? formatDate(date) : ''}</AppText>
           <AppText variant="footnote" color="text-textMuted" className="mt-0.5">
             How was your day?
           </AppText>
@@ -308,7 +308,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
           activeScale={0.9}
           accessibilityRole="button"
           accessibilityLabel="Close"
-          className="w-9 h-9 -mr-1 rounded-full items-center justify-center bg-surfaceAlt"
+          className="w-12 h-12 rounded-lg items-center justify-center bg-surfaceAlt"
         >
           <IconSymbol name="x" size={19} color={colors.textMuted} />
         </PressableScale>
@@ -369,7 +369,7 @@ function EditableDayDetailScreen({ date, onboarding }: { date: string; onboardin
             placeholder="A short note about today…"
             placeholderTextColor={colors.textFaint}
             accessibilityLabel="Note about this day"
-            className="bg-surface border border-border rounded-xl px-4 py-4 text-body text-text min-h-[132px]"
+            className="bg-surfaceAlt border-b border-borderStrong rounded-md px-4 py-4 text-body text-text min-h-[132px]"
             style={{ textAlignVertical: 'top', fontFamily: 'Inter_400Regular' }}
           />
           <AppText variant="caption" color="text-textFaint" className="text-right mt-1.5">

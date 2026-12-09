@@ -1,4 +1,4 @@
-import { Text, TextProps, TextStyle } from 'react-native';
+import { Platform, Text, TextProps, TextStyle } from 'react-native';
 
 /**
  * The single typography primitive.
@@ -41,11 +41,13 @@ const SIZE_CLASS: Record<TextVariant, string> = {
   label: 'text-caption uppercase',
 };
 
+const TITLE_FACE = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+
 const FONT: Record<TextVariant, string> = {
-  display: BOLD,
-  title1: BOLD,
-  title2: BOLD,
-  title3: SEMIBOLD,
+  display: TITLE_FACE,
+  title1: TITLE_FACE,
+  title2: TITLE_FACE,
+  title3: TITLE_FACE,
   callout: SEMIBOLD,
   body: REGULAR,
   footnote: REGULAR,

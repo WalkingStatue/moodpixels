@@ -103,14 +103,12 @@ export default function ProfileScreen() {
 
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {/* Live preview — the whole point of the screen. */}
-        <View className="items-center py-4">
-          <MoodFace emotion={emotion} faceStyle={faceStyle} size={96} />
-          <AppText variant="title3" className="mt-3" numberOfLines={1}>
-            {preview}
-          </AppText>
-          <AppText variant="caption" color="text-textFaint" className="mt-0.5">
-            {emotionLabel(emotion)}
-          </AppText>
+        <View className="flex-row items-center gap-4 bg-accentSoft rounded-card mx-screen p-5 mb-4">
+          <MoodFace emotion={emotion} faceStyle={faceStyle} size={76} />
+          <View className="flex-1">
+            <AppText variant="title2" numberOfLines={2}>{preview}</AppText>
+            <AppText variant="footnote" color="text-badgeText" className="mt-1">{emotionLabel(emotion)}</AppText>
+          </View>
         </View>
 
         <View className="px-screen">

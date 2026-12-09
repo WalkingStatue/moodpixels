@@ -8,7 +8,7 @@ import { useThemeColors } from '../lib/theme';
 type Props = {
   /** Big label, e.g. a month name or a year. */
   title: string;
-  /** Secondary pill next to the title, e.g. the year beside a month name. */
+  /** Secondary badge below the title, e.g. the year beside a month name. */
   badge?: string;
   /** Tap the title (and badge) — used to open a day or month picker. */
   onTitlePress?: () => void;
@@ -35,41 +35,43 @@ export function PeriodSelector({
   const colors = useThemeColors();
 
   const heading = (
-    <>
-      <AppText variant="title2" numberOfLines={1} className="shrink">
-        {title}
-      </AppText>
-      {badge ? <Badge label={badge} tone="neutral" className="ml-2.5" /> : null}
-      {onTitlePress ? (
-        <View className="ml-1">
-          <IconSymbol name="chevron-down" size={18} color={colors.textMuted} />
-        </View>
-      ) : null}
-    </>
+    <View className="items-start">
+      <View className="flex-row items-center">
+        <AppText variant="title2" className="shrink">{title}</AppText>
+        {onTitlePress ? (
+          <View className="ml-1">
+            <IconSymbol name="chevron-down" size={18} color={colors.textMuted} />
+          </View>
+        ) : null}
+      </View>
+      {badge ? <Badge label={badge} tone="neutral" className="mt-1" /> : null}
+    </View>
   );
 
   return (
     <View className={`flex-row items-center ${className}`}>
       {onTitlePress ? (
         <PressableScale
+          accessibilityRole="button"
           onPress={onTitlePress}
           haptic
           activeScale={0.98}
           containerClassName="flex-1 mr-2"
-          className="flex-row items-center"
+          className="min-h-12 justify-center"
         >
           {heading}
         </PressableScale>
       ) : (
-        <View className="flex-1 flex-row items-center mr-2">{heading}</View>
+        <View className="flex-1 mr-2">{heading}</View>
       )}
 
       {onPrev ? (
         <PressableScale
+          accessibilityRole="button" accessibilityLabel="Previous period"
           onPress={onPrev}
           haptic
           activeScale={0.9}
-          className="w-10 h-10 rounded-full items-center justify-center bg-surface border border-border"
+          className="w-12 h-12 rounded-lg items-center justify-center bg-surface border border-border"
         >
           <IconSymbol name="chevron-left" size={20} color={colors.text} />
         </PressableScale>
@@ -77,11 +79,12 @@ export function PeriodSelector({
 
       {onNext ? (
         <PressableScale
+          accessibilityRole="button" accessibilityLabel="Next period"
           onPress={onNext}
           haptic
           disabled={nextDisabled}
           activeScale={0.9}
-          className={`w-10 h-10 ml-2 rounded-full items-center justify-center bg-surface border border-border ${
+          className={`w-12 h-12 ml-1 rounded-lg items-center justify-center bg-surface border border-border ${
             nextDisabled ? 'opacity-40' : ''
           }`}
         >

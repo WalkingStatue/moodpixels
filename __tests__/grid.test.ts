@@ -173,6 +173,10 @@ describe('describeDay', () => {
     expect(describeDay('2026-09-03', ['Happy', 'Calm'])).toBe('Thursday 3 Sep: Happy, Calm');
   });
 
+  it('distinguishes a note-only entry from an empty day', () => {
+    expect(describeDay('2026-09-03', [], { hasNote: true })).toBe('Thursday 3 Sep, note recorded');
+  });
+
   it('says so when nothing is logged', () => {
     expect(describeDay('2026-09-03', [])).toBe('Thursday 3 Sep, nothing logged');
   });
