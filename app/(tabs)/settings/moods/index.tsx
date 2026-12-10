@@ -146,7 +146,14 @@ export default function MoodsListScreen() {
 
   return (
     <Screen>
+      <ScreenHeader
+        title="Manage moods"
+        compact
+        onBack={() => router.back()}
+        action={{ icon: 'plus', onPress: addMood, a11yLabel: 'Add a mood' }}
+      />
       <SectionList
+        style={{ flex: 1 }}
         sections={sections}
         keyExtractor={(mood) => mood.id}
         renderItem={({ item, section }) => renderRow(item, section.archived)}
@@ -158,35 +165,27 @@ export default function MoodsListScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: CONTENT_BOTTOM_PADDING }}
         ListHeaderComponent={
-          <>
-            <ScreenHeader
-              title="Manage moods"
-              compact
-              onBack={() => router.back()}
-              action={{ icon: 'plus', onPress: addMood, a11yLabel: 'Add a mood' }}
-            />
-            <View className="px-screen">
-              <SearchField value={query} onChangeText={setQuery} placeholder="Search your moods…" />
-              <View className="flex-row items-center justify-between mt-6 mb-3">
-                <AppText variant="title3">Your moods</AppText>
-                {moodsLoaded ? <Badge label={`${active.length} total`} /> : null}
-              </View>
-              {!moodsLoaded && !moodsError ? (
-                <AppText color="text-textMuted" accessibilityLiveRegion="polite">Loading moods…</AppText>
-              ) : moodsError && !moodsLoaded ? (
-                <AppText color="text-textMuted" accessibilityRole="alert">Could not load your moods.</AppText>
-              ) : filtered.length === 0 ? (
-                <Card>
-                  <EmptyState
-                    icon={query ? 'search' : 'smile'}
-                    title={query ? 'No matches' : 'No moods yet'}
-                    message={query ? `Nothing matches “${query.trim()}”.` : 'Add moods to start tracking your days.'}
-                    action={query ? undefined : { title: 'Add a mood', onPress: addMood }}
-                  />
-                </Card>
-              ) : null}
+          <View className="px-screen">
+            <SearchField value={query} onChangeText={setQuery} placeholder="Search your moods…" />
+            <View className="flex-row items-center justify-between mt-6 mb-3">
+              <AppText variant="title3">Your moods</AppText>
+              {moodsLoaded ? <Badge label={`${active.length} total`} /> : null}
             </View>
-          </>
+            {!moodsLoaded && !moodsError ? (
+              <AppText color="text-textMuted" accessibilityLiveRegion="polite">Loading moods…</AppText>
+            ) : moodsError && !moodsLoaded ? (
+              <AppText color="text-textMuted" accessibilityRole="alert">Could not load your moods.</AppText>
+            ) : filtered.length === 0 ? (
+              <Card>
+                <EmptyState
+                  icon={query ? 'search' : 'smile'}
+                  title={query ? 'No matches' : 'No moods yet'}
+                  message={query ? `Nothing matches “${query.trim()}”.` : 'Add moods to start tracking your days.'}
+                  action={query ? undefined : { title: 'Add a mood', onPress: addMood }}
+                />
+              </Card>
+            ) : null}
+          </View>
         }
         renderSectionHeader={({ section }) => section.archived ? (
           <View className="px-screen mt-6">

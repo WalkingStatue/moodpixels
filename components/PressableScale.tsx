@@ -16,6 +16,8 @@ type Props = Omit<PressableProps, 'style'> & {
   containerClassName?: string;
   /** Applied to the scaling inner view (e.g. dynamic mood background/border). */
   style?: StyleProp<ViewStyle>;
+  /** Fill an explicitly sized press target, such as a calendar square. */
+  fill?: boolean;
   /** Fire a light selection tick on press. */
   haptic?: boolean;
   /** How far the element scales down while pressed (default 0.96). */
@@ -36,6 +38,7 @@ export function PressableScale({
   haptic = false,
   activeScale = 0.96,
   style,
+  fill = false,
   onPressIn,
   onPress,
   children,
@@ -73,7 +76,7 @@ export function PressableScale({
       }}
       {...rest}
     >
-      <Animated.View style={[styles.scalingView, animatedStyle]}>
+      <Animated.View style={[fill && styles.fill, animatedStyle]}>
         <View className={className} style={style}>{children}</View>
       </Animated.View>
     </Pressable>
@@ -81,6 +84,5 @@ export function PressableScale({
 }
 
 const styles = StyleSheet.create({
-  // Carry a fixed-height pressable's available space through to its contents.
-  scalingView: { flexGrow: 1 },
+  fill: { flexGrow: 1 },
 });
