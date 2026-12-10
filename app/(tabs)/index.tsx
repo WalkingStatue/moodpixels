@@ -501,7 +501,7 @@ export default function HomeScreen() {
                 return <View key={`${m}-${day}`} style={{ width: yearCell, height: yearCell, marginHorizontal: 1 }} />;
               }
               const date = dateKey(yearShown, m, day);
-              return <GridCell key={date} size={yearCell} {...cellFor(date)} />;
+              return <GridCell key={date} size={yearCell} animatePress={false} {...cellFor(date)} />;
             })}
           </View>
         ))}
