@@ -1,4 +1,4 @@
-import { Pressable, PressableProps, StyleProp, View, ViewStyle } from 'react-native';
+import { Pressable, PressableProps, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 
@@ -25,7 +25,7 @@ type Props = Omit<PressableProps, 'style'> & {
 
 /**
  * Touchable that springs its child down slightly while pressed. The visual
- * styling (className) lives on the inner Animated.View so the whole box scales.
+ * styling (className) lives on a regular View inside the animation.
  *
  * Haptics fire on press (not press-in) so a cancelled drag stays silent, and
  * failures are swallowed — a device with no vibrator must not break a tap.
@@ -73,9 +73,14 @@ export function PressableScale({
       }}
       {...rest}
     >
-      <Animated.View style={animatedStyle}>
+      <Animated.View style={[styles.scalingView, animatedStyle]}>
         <View className={className} style={style}>{children}</View>
       </Animated.View>
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  // Carry a fixed-height pressable's available space through to its contents.
+  scalingView: { flexGrow: 1 },
+});
