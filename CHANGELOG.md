@@ -1,3 +1,23 @@
+# [0.2.0-preview.31](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.30...v0.2.0-preview.31) (2026-12-10)
+
+
+### Bug Fixes
+
+* fill the calendar date cell through the press animation ([5029b0b](https://github.com/WalkingStatue/moodpixels/commit/5029b0b644c695989562a8b812e66a56699212c9))
+* fit journal dates and tab labels on narrow phones ([9aac414](https://github.com/WalkingStatue/moodpixels/commit/9aac414fe000b12e6f9c9d80e7d4ec8e7da4b125))
+* keep journal controls styled during press animations ([4aaed3b](https://github.com/WalkingStatue/moodpixels/commit/4aaed3b32ee30dfa98c730a948e2f51c603afdc1))
+* make the Plus offer easier to scan ([461756f](https://github.com/WalkingStatue/moodpixels/commit/461756f552bea44375aa94e786decb4f68797287))
+* reduce rendering work for Year and Manage moods ([c22f595](https://github.com/WalkingStatue/moodpixels/commit/c22f595fe27eceb024483cfec2bfbdcb52424de7))
+
+
+### Features
+
+* add Origami, Bot and Bloom mood faces ([0520c9a](https://github.com/WalkingStatue/moodpixels/commit/0520c9a4dce7bbd76e949f5b29e4764f274022b8))
+* bring mood colours and earlier entries into the journal ([5f430b7](https://github.com/WalkingStatue/moodpixels/commit/5f430b7c706debbd407e9ba78e73c1314ac8cb44))
+* preview MoodPixels Plus faces and monthly reviews ([fbd7bc3](https://github.com/WalkingStatue/moodpixels/commit/fbd7bc327290a872d5513897223e2228fe88bebc))
+* redesign MoodPixels as a daily journal ([2a13d65](https://github.com/WalkingStatue/moodpixels/commit/2a13d6506d60b881bb329fc66400c600d2ad5629))
+* separate the Plus offer from the monthly review ([ec464fe](https://github.com/WalkingStatue/moodpixels/commit/ec464fe0452d8193de31b3ce461b0df83ba5b74d))
+
 # [0.2.0-preview.30](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.29...v0.2.0-preview.30) (2026-12-08)
 
 
