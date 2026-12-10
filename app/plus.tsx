@@ -78,13 +78,14 @@ export default function PlusScreen() {
           <View className="gap-1">
             <AppText variant="title3">Faces and colours</AppText>
             <AppText variant="footnote" color="text-textMuted">
-              Try Pixel and Doodle faces and choose a colour for buttons, tabs and highlights.
+              Preview new faces and choose a colour for buttons, tabs and highlights.
             </AppText>
           </View>
           <View className="flex-row flex-wrap items-center justify-between gap-3">
-            <View className="flex-row items-center gap-2" accessible accessibilityLabel="Pixel and Doodle face samples">
-              <MoodFace emotion="calm" faceStyle="pixel" size={42} />
-              <MoodFace emotion="happy" faceStyle="doodle" size={42} />
+            <View className="flex-row items-center gap-2" accessible accessibilityLabel="Origami, Bot and Bloom face samples">
+              <MoodFace emotion="inLove" faceStyle="origami" size={42} />
+              <MoodFace emotion="dynamic" faceStyle="bot" size={42} />
+              <MoodFace emotion="happy" faceStyle="bloom" size={42} />
             </View>
             <View className="flex-row flex-wrap items-center gap-2" accessible accessibilityLabel="Lavender, Ocean, Peach and Forest accent colours">
               {plusAccents.map(({ name, color }) => (

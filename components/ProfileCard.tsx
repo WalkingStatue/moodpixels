@@ -34,11 +34,11 @@ export function ProfileCard({
   avatarColor,
 }: Props) {
   return (
-    <Card elevated className="flex-row items-center px-4 py-4">
-      <MoodFace emotion={emotion} color={avatarColor} size={62} />
+    <Card className="flex-row-reverse items-center p-5">
+      <MoodFace emotion={emotion} color={avatarColor} size={72} />
 
-      <View className="flex-1 ml-4">
-        <AppText variant="title3" numberOfLines={1}>
+      <View className="flex-1 mr-4">
+        <AppText variant="title1" numberOfLines={2}>
           {name}
         </AppText>
         {subtitle ? (

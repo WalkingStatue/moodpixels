@@ -50,7 +50,7 @@ export function ScreenHeader({
   const colors = useThemeColors();
 
   const backButton = onBack ? (
-    <PressableScale onPress={onBack} haptic className="w-10 h-10 -ml-2 items-center justify-center rounded-full">
+    <PressableScale onPress={onBack} haptic accessibilityRole="button" accessibilityLabel="Go back" className="w-12 h-12 -ml-2 items-center justify-center rounded-full">
       <IconSymbol name="chevron-left" size={26} color={colors.text} />
     </PressableScale>
   ) : null;
@@ -62,7 +62,7 @@ export function ScreenHeader({
       accessibilityRole="button"
       // Falls back to the icon name so an icon-only button is never silent.
       accessibilityLabel={item.a11yLabel ?? item.label ?? item.icon}
-      className={`flex-row items-center px-3 h-10 rounded-full ${isLast ? '-mr-2' : ''}`}
+      className={`flex-row items-center justify-center min-w-12 min-h-12 px-3 rounded-lg ${isLast ? '-mr-2' : ''}`}
     >
       {item.icon ? <IconSymbol name={item.icon} size={20} color={colors.accent} /> : null}
       {item.label ? (
@@ -77,8 +77,8 @@ export function ScreenHeader({
 
   if (compact) {
     return (
-      <View className="flex-row items-center px-screen pb-3">
-        <View className="w-10">{backButton}</View>
+      <View className="flex-row items-center px-screen pb-2 mb-3 border-b border-border">
+        <View className="w-12">{backButton}</View>
         <View className="flex-1 items-center">
           <AppText variant="title3" numberOfLines={1}>
             {title}
@@ -90,15 +90,15 @@ export function ScreenHeader({
           ) : null}
         </View>
         {/* Mirrors the back button's width so the title stays optically centred. */}
-        <View className="w-10 items-end">{actionButton}</View>
+        <View className="w-12 items-end">{actionButton}</View>
       </View>
     );
   }
 
   return (
-    <View className="flex-row items-end px-screen pt-1 pb-4">
+    <View className="flex-row items-center mx-screen pt-2 pb-3 mb-4 border-b border-borderStrong">
       <View className="flex-1">
-        <AppText variant="title1" numberOfLines={1}>
+        <AppText variant="title1" accessibilityRole="header">
           {title}
         </AppText>
         {subtitle ? (

@@ -146,7 +146,7 @@ export function shortDate(date: string): string {
 export function describeDay(
   date: string,
   moodLabels: string[],
-  { isToday = false, isFuture = false }: { isToday?: boolean; isFuture?: boolean } = {},
+  { isToday = false, isFuture = false, hasNote = false }: { isToday?: boolean; isFuture?: boolean; hasNote?: boolean } = {},
 ): string {
   const d = parseDate(date);
   const when = isToday
@@ -154,7 +154,7 @@ export function describeDay(
     : `${WEEKDAY_FULL_NAMES[d.getDay()]} ${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 
   if (isFuture) return `${when}, not yet`;
-  if (moodLabels.length === 0) return `${when}, nothing logged`;
+  if (moodLabels.length === 0) return hasNote ? `${when}, note recorded` : `${when}, nothing logged`;
   return `${when}: ${moodLabels.join(', ')}`;
 }
 

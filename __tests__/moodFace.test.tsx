@@ -3,6 +3,8 @@ import TestRenderer from 'react-test-renderer';
 import { MoodFace } from '../components/MoodFace/MoodFace';
 import { emotionMap } from '../components/MoodFace/emotionMap';
 import { moodColors } from '../components/MoodFace/moodColors';
+import { shellPalette } from '../components/MoodFace/FaceShell';
+import { contrastRatio } from '../lib/color';
 import type { EmotionName } from '../components/MoodFace/types';
 
 /*
@@ -32,6 +34,20 @@ describe('MoodFace', () => {
       for (const size of SIZES) {
         expect(renderFace(<MoodFace emotion={emotion} size={size} />)).toBeTruthy();
       }
+    }
+  });
+
+  it.each(['origami', 'bot', 'bloom'] as const)('renders every emotion in the %s style', (faceStyle) => {
+    for (const emotion of emotions) {
+      expect(renderFace(<MoodFace emotion={emotion} faceStyle={faceStyle} size={40} />)).toBeTruthy();
+    }
+  });
+
+  it.each(['origami', 'bot', 'bloom'] as const)('keeps %s features visible over the face and eyes', (style) => {
+    for (const color of [...Object.values(moodColors), '#000000', '#FFFFFF']) {
+      const palette = shellPalette(color, style);
+      expect(contrastRatio(palette.stroke, palette.face)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.pupil, palette.sclera)).toBeGreaterThanOrEqual(4.5);
     }
   });
 

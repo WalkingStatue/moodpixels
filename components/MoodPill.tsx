@@ -84,9 +84,9 @@ export function MoodPill({
         backgroundColor: selected ? withAlpha(colorHex, isDark ? 0.22 : 0.16) : undefined,
         borderColor: selected ? colorHex : 'transparent',
         borderWidth: 1.5,
-        borderRadius: (FACE_SIZE + 8) / 2,
-        height: FACE_SIZE + 8,
-        paddingLeft: 3,
+        borderRadius: 10,
+        minHeight: FACE_SIZE + 16,
+        paddingLeft: 7,
         paddingRight: 12,
       }}
       className={`flex-row items-center ${selected ? '' : 'bg-surfaceAlt'}`}
@@ -103,7 +103,7 @@ export function MoodPill({
         weight="semibold"
         color={selected ? '' : 'text-text'}
         className="ml-2 flex-1"
-        numberOfLines={1}
+        numberOfLines={2}
         style={selected ? { color: labelColor } : undefined}
       >
         {label}

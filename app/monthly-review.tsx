@@ -50,7 +50,7 @@ function MonthlyReview() {
 
   return (
     <Screen scroll edges={['top', 'bottom']}>
-      <ScreenHeader title="Monthly review" onBack={back} />
+      <ScreenHeader title="Monthly review" compact onBack={back} />
       <View className="px-screen">
         {entryError || moodError ? (
           <AppText accessibilityRole="alert">Could not load your monthly review.</AppText>
@@ -61,10 +61,13 @@ function MonthlyReview() {
             <SectionLabel>Your last two completed months</SectionLabel>
             {reviews.map((review) => (
               <Card key={review.month} className="p-4 mb-3 gap-2">
-                <AppText variant="callout">{monthLabel(review.month)}</AppText>
+                <AppText variant="title2">{monthLabel(review.month)}</AppText>
                 <AppText color="text-textMuted">
                   {review.daysLogged} of {review.daysInMonth} days logged
                 </AppText>
+                <View className="h-2 bg-surfaceAlt rounded-sm overflow-hidden mb-2">
+                  <View className="h-full bg-accent" style={{ width: `${100 * review.daysLogged / review.daysInMonth}%` }} />
+                </View>
                 {review.topMoods.length > 0 && (
                   <>
                     <AppText variant="callout" className="mt-2">Most logged moods</AppText>

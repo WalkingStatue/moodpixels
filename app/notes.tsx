@@ -122,15 +122,15 @@ export default function NotesScreen() {
                 activeScale={0.99}
                 accessibilityRole="button"
                 accessibilityLabel={`${longDate(result.date)}: ${result.note}`}
-                className="mb-2.5"
+                className="py-4 border-b border-border"
               >
-                <Card className="px-4 py-3.5">
-                  <View className="flex-row items-center mb-1.5">
+                <View>
+                  <View className="flex-row items-center mb-2">
                     {faces.length > 0 ? (
                       <MoodFace emotion={faces[0].emotion} color={faces[0].colorHex} size={28} />
                     ) : null}
                     <View className="flex-1 ml-2">
-                      <AppText variant="caption" color="text-textMuted" numberOfLines={1}>
+                      <AppText variant="caption" color="text-textMuted">
                         {longDate(result.date)}
                         {result.moods.length > 0 ? ` · ${result.moods.join(', ')}` : ''}
                       </AppText>
@@ -152,7 +152,7 @@ export default function NotesScreen() {
                       </AppText>
                     ))}
                   </AppText>
-                </Card>
+                </View>
               </PressableScale>
             );
           })

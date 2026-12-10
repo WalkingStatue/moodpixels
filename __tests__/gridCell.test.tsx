@@ -89,9 +89,9 @@ function bandFills(root: HostNode): string[] {
   return fills;
 }
 
-describe('GridCell press handling', () => {
+describe.each([true, false])('GridCell press handling (animatePress=%s)', (animatePress) => {
   it('opens a past day', () => {
-    const { root, onPress, unmount } = mountCell({ moods: [HAPPY] });
+    const { root, onPress, unmount } = mountCell({ animatePress, moods: [HAPPY] });
 
     press(root);
 
@@ -100,7 +100,7 @@ describe('GridCell press handling', () => {
   });
 
   it('opens today', () => {
-    const { root, onPress, unmount } = mountCell({ isToday: true });
+    const { root, onPress, unmount } = mountCell({ animatePress, isToday: true });
 
     press(root);
 
@@ -112,7 +112,7 @@ describe('GridCell press handling', () => {
   // one of them used to hand the entry sheet a date that cannot have happened
   // yet. The guard lives in GridCell so there is one rule, not three.
   it('is inert on a future day', () => {
-    const { root, onPress, unmount } = mountCell({ isFuture: true });
+    const { root, onPress, unmount } = mountCell({ animatePress, isFuture: true });
 
     press(root);
 
@@ -125,7 +125,7 @@ describe('GridCell press handling', () => {
   });
 
   it('stays inert on a future day that somehow has moods', () => {
-    const { root, onPress, unmount } = mountCell({ isFuture: true, moods: [HAPPY, CALM] });
+    const { root, onPress, unmount } = mountCell({ animatePress, isFuture: true, moods: [HAPPY, CALM] });
 
     press(root);
 
@@ -142,8 +142,8 @@ describe('GridCell rendering', () => {
     unmount();
   });
 
-  it('splits a two-mood day into one polygon per mood, in logged order', () => {
-    const { root, unmount } = mountCell({ moods: [HAPPY, CALM] });
+  it.each([true, false])('splits a two-mood day in logged order (animatePress=%s)', (animatePress) => {
+    const { root, unmount } = mountCell({ animatePress, moods: [HAPPY, CALM] });
 
     expect(bandFills(root)).toEqual([HAPPY.colorHex, CALM.colorHex]);
     unmount();

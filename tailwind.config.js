@@ -34,10 +34,10 @@ module.exports = {
       borderRadius: {
         sm: "6px",
         md: "10px",
-        lg: "14px",
-        xl: "20px",
-        card: "24px",
-        "2xl": "28px",
+        lg: "12px",
+        xl: "14px",
+        card: "14px",
+        "2xl": "18px",
         full: "9999px",
       },
       fontFamily: {
@@ -52,8 +52,8 @@ module.exports = {
         body: ["15px", "22px"],
         callout: ["17px", "24px"],
         title3: ["20px", "26px"],
-        title2: ["24px", "30px"],
-        title1: ["30px", "36px"],
+        title2: ["27px", "34px"],
+        title1: ["36px", "43px"],
         display: ["40px", "44px"],
       },
       spacing: {
