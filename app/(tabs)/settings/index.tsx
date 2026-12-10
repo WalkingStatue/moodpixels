@@ -22,6 +22,7 @@ import { useToast } from '../../../components/Toast';
 import { MONTH_NAMES, parseDate } from '../../../lib/grid';
 import { DEFAULT_DISPLAY_NAME, loadDisplayName } from '../../../lib/profile';
 import { useAppearance } from '../../../components/AppearanceProvider';
+import { plusPreviewAvailable } from '../../../lib/plusPreview';
 import { themePreferenceLabel } from '../../../lib/appearance';
 import { loadUpdateAlertsEnabled, saveUpdateAlertsEnabled } from '../../../lib/updateNotifications';
 
@@ -233,6 +234,19 @@ export default function SettingsScreen() {
             last
           />
         </Card>
+
+        {plusPreviewAvailable && (
+          <Card className="mt-8">
+            <ListRow
+              icon="star"
+              label="MoodPixels Plus"
+              sublabel="Preview the monthly review and profile styles"
+              wrapSublabel
+              onPress={() => router.push('/plus')}
+              last
+            />
+          </Card>
+        )}
 
         <SectionLabel className="mt-8">About</SectionLabel>
         <Card>

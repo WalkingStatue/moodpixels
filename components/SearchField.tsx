@@ -16,7 +16,7 @@ export function SearchField({ value, onChangeText, placeholder = 'Search…', cl
 
   return (
     <View
-      className={`flex-row items-center bg-surface border border-border rounded-xl px-3.5 h-12 ${className}`}
+      className={`flex-row items-center bg-surfaceAlt border-b border-borderStrong rounded-md px-3.5 min-h-12 ${className}`}
     >
       <IconSymbol name="search" size={18} color={colors.textFaint} />
       <TextInput
@@ -30,7 +30,7 @@ export function SearchField({ value, onChangeText, placeholder = 'Search…', cl
         autoCorrect={false}
       />
       {value.length > 0 ? (
-        <PressableScale onPress={() => onChangeText('')} activeScale={0.9} className="pl-2">
+        <PressableScale accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => onChangeText('')} activeScale={0.9} className="pl-2">
           <IconSymbol name="x" size={16} color={colors.textMuted} />
         </PressableScale>
       ) : null}

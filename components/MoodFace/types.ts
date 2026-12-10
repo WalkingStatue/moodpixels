@@ -1,3 +1,5 @@
+import type { FaceStyle } from './faceStyles';
+
 // ─── Facial-part variant unions ──────────────────────────────────────────────
 
 export type EyeVariant =
@@ -119,6 +121,7 @@ export interface FacePalette {
 export type MoodFaceVariant = '3d' | 'flat';
 
 export interface MoodFaceProps {
+  faceStyle?: FaceStyle;
   /** The emotion to render. */
   emotion: EmotionName;
   /** Override the default face color (normally the mood's `colorHex`). */

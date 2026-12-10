@@ -1,6 +1,6 @@
 import { View, ViewProps } from 'react-native';
 
-import { useResolvedScheme, useThemeColors } from '../lib/theme';
+import { useThemeColors } from '../lib/theme';
 
 type Props = ViewProps & {
   className?: string;
@@ -23,11 +23,8 @@ type Props = ViewProps & {
  */
 export function Card({ className = '', elevated = false, children, ...rest }: Props) {
   const colors = useThemeColors();
-  const colorScheme = useResolvedScheme();
-  const isDark = colorScheme === 'dark';
 
-  // Dark mode has no background/surface step to speak of, so a card is
-  // separated by a hairline instead.
+  // A fine outline defines the page edge in both appearances.
   const hairline = { borderWidth: 1, borderColor: colors.border };
 
   const lift = {
@@ -38,7 +35,7 @@ export function Card({ className = '', elevated = false, children, ...rest }: Pr
     elevation: 1,
   };
 
-  const surfaceStyle = isDark ? hairline : elevated ? lift : undefined;
+  const surfaceStyle = elevated ? [hairline, lift] : hairline;
 
   return (
     <View className={`bg-surface rounded-card ${className}`} style={surfaceStyle} {...rest}>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { View } from 'react-native';
+import { Pressable, type PressableProps, type ViewStyle } from 'react-native';
 import Svg, { Polygon } from 'react-native-svg';
 import { PressableScale } from './PressableScale';
 import { diagonalBands, toSvgPoints } from '../lib/diagonal';
@@ -29,6 +29,8 @@ type Props = {
   borderColor: string;
   /** Corner radius; defaults to a proportion of `size`. */
   radius?: number;
+  /** Dense grids skip setting up a spring for every date. */
+  animatePress?: boolean;
   /**
    * Spoken description of the day, e.g. "3 November: Happy, Calm". Without it a
    * screen reader announces nothing at all for a cell — the colour IS the
@@ -59,6 +61,7 @@ export function GridCell({
   todayColor,
   borderColor,
   radius,
+  animatePress = true,
   accessibilityLabel,
   onPress,
 }: Props) {
@@ -79,35 +82,41 @@ export function GridCell({
    */
   const slop = Math.max(0, Math.round((MIN_TOUCH_TARGET - size) / 2));
 
+  const pressProps = {
+    onPress,
+    disabled: isFuture,
+    hitSlop: slop,
+    accessibilityRole: 'button',
+    accessibilityLabel,
+    accessibilityState: { disabled: isFuture },
+  } satisfies PressableProps;
+
+  const style: ViewStyle = {
+    width: size,
+    height: size,
+    marginHorizontal: 1,
+    backgroundColor: background,
+    borderRadius: radius ?? Math.max(3, Math.round(size * 0.26)),
+    borderWidth: isToday ? 2 : isFuture ? 1 : 0,
+    borderColor: isToday ? todayColor : borderColor,
+    overflow: 'hidden',
+  };
+
+  const fill = bands ? (
+    <Svg width={size} height={size}>
+      {bands.map((band, i) => (
+        <Polygon key={slices[i].colorHex + i} points={toSvgPoints(band)} fill={slices[i].colorHex} />
+      ))}
+    </Svg>
+  ) : null;
+
+  if (!animatePress) {
+    return <Pressable {...pressProps} style={style}>{fill}</Pressable>;
+  }
+
   return (
-    <PressableScale
-      onPress={onPress}
-      disabled={isFuture}
-      activeScale={0.82}
-      hitSlop={slop}
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled: isFuture }}
-      style={{
-        width: size,
-        height: size,
-        marginHorizontal: 1,
-        backgroundColor: background,
-        borderRadius: radius ?? Math.max(3, Math.round(size * 0.26)),
-        borderWidth: isToday ? 2 : isFuture ? 1 : 0,
-        borderColor: isToday ? todayColor : borderColor,
-      }}
-      className="overflow-hidden"
-    >
-      {bands ? (
-        <Svg width={size} height={size}>
-          {bands.map((band, i) => (
-            <Polygon key={slices[i].colorHex + i} points={toSvgPoints(band)} fill={slices[i].colorHex} />
-          ))}
-        </Svg>
-      ) : (
-        <View />
-      )}
+    <PressableScale {...pressProps} activeScale={0.82} style={style}>
+      {fill}
     </PressableScale>
   );
 }

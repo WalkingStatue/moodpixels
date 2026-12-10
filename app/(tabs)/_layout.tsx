@@ -19,16 +19,17 @@ export default function TabLayout() {
           // Laid out in FLOW, not absolutely positioned: an absolute bar has to
           // be cleared by every screen's padding, and any mismatch pushes its
           // labels off the bottom of the display.
-          backgroundColor: colors.surface,
+          backgroundColor: colors.background,
           borderTopWidth: 1,
-          borderTopColor: colors.border,
+          borderTopColor: colors.borderStrong,
           height: TAB_BAR_HEIGHT + insets.bottom,
-          paddingBottom: insets.bottom + 8,
-          paddingTop: 8,
+          paddingBottom: insets.bottom + 2,
+          paddingTop: 2,
           elevation: 0,
         },
-        tabBarLabelStyle: { fontFamily: 'Inter_500Medium', fontSize: 11 },
-        tabBarItemStyle: { paddingTop: 2 },
+        tabBarActiveBackgroundColor: colors.accentSoft,
+        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 12, lineHeight: 16 },
+        tabBarItemStyle: { marginHorizontal: 4, borderRadius: 10 },
       }}
     >
       <Tabs.Screen
