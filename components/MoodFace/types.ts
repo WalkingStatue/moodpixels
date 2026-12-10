@@ -1,3 +1,5 @@
+import type { FaceStyle } from './faceStyles';
+
 // ─── Facial-part variant unions ──────────────────────────────────────────────
 
 export type EyeVariant =
@@ -117,8 +119,6 @@ export interface FacePalette {
 }
 
 export type MoodFaceVariant = '3d' | 'flat';
-
-export type FaceStyle = 'classic' | 'pixel' | 'doodle';
 
 export interface MoodFaceProps {
   faceStyle?: FaceStyle;

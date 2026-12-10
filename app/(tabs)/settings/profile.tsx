@@ -8,7 +8,7 @@ import { Card } from '../../../components/Card';
 import { Button } from '../../../components/Button';
 import { SectionLabel } from '../../../components/SectionLabel';
 import { PressableScale } from '../../../components/PressableScale';
-import { MoodFace, emotionMap, moodColors } from '../../../components/MoodFace';
+import { MoodFace, emotionMap, faceStyles, moodColors } from '../../../components/MoodFace';
 import type { EmotionName, FaceStyle } from '../../../components/MoodFace';
 import { useToast } from '../../../components/Toast';
 import { useAppearance } from '../../../components/AppearanceProvider';
@@ -22,12 +22,6 @@ import {
   normalizeDisplayName,
   saveDisplayName,
 } from '../../../lib/profile';
-
-const FACE_STYLES: { id: FaceStyle; label: string }[] = [
-  { id: 'classic', label: 'Classic' },
-  { id: 'pixel', label: 'Pixel' },
-  { id: 'doodle', label: 'Doodle' },
-];
 
 const ACCENTS = [{ name: 'Follow face', color: null }, ...plusAccents];
 
@@ -49,6 +43,7 @@ export default function ProfileScreen() {
   const [emotion, setEmotion] = useState(avatar);
   const [faceStyle, setFaceStyle] = useState<FaceStyle>('classic');
   const [accent, setAccent] = useState<string | null>(null);
+  const previewingPlus = faceStyle !== 'classic' || accent !== null;
   const [name, setName] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,7 +67,7 @@ export default function ProfileScreen() {
 
   const save = async () => {
     if (!loaded || savingRef.current) return;
-    if (faceStyle !== 'classic' || accent !== null) {
+    if (previewingPlus) {
       router.push('/plus');
       return;
     }
@@ -135,19 +130,22 @@ export default function ProfileScreen() {
               <AppText variant="caption" color="text-textMuted" className="mb-3">
                 Try Plus face styles and accent colours here.
               </AppText>
-              <View className="flex-row flex-wrap gap-2">
-                {FACE_STYLES.map(({ id, label }) => (
-                  <PressableScale
-                    key={id}
-                    onPress={() => setFaceStyle(id)}
-                    disabled={saving}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: faceStyle === id }}
-                    className={`items-center gap-1 rounded-xl border px-3 py-2 ${faceStyle === id ? 'border-accent bg-accentSoft' : 'border-border bg-surface'}`}
-                  >
-                    <MoodFace emotion={emotion} faceStyle={id} size={36} />
-                    <AppText variant="caption">{label}</AppText>
-                  </PressableScale>
+              <View className="flex-row flex-wrap -mx-1" accessibilityRole="radiogroup" accessibilityLabel="Face style">
+                {faceStyles.map(({ id, label }) => (
+                  <View key={id} className="w-1/3 px-1 mb-2">
+                    <PressableScale
+                      onPress={() => setFaceStyle(id)}
+                      disabled={saving}
+                      haptic
+                      accessibilityRole="radio"
+                      accessibilityLabel={label}
+                      aria-checked={faceStyle === id}
+                      className={`items-center gap-1 rounded-xl border px-1 py-2 ${faceStyle === id ? 'border-accent bg-accentSoft' : 'border-border bg-surface'}`}
+                    >
+                      <MoodFace emotion={emotion} faceStyle={id} size={40} />
+                      <AppText variant="caption" className="text-center">{label}</AppText>
+                    </PressableScale>
+                  </View>
                 ))}
               </View>
               <View className="flex-row flex-wrap gap-2 mt-3">
@@ -222,10 +220,18 @@ export default function ProfileScreen() {
 
       <View className="px-screen pt-3 flex-row border-t border-border" style={{ gap: 12 }}>
         <View className="flex-1">
-          <Button title="Cancel" variant="secondary" fullWidth disabled={saving} onPress={cancel} />
+          <Button title="Cancel" variant="secondary" fullWidth adaptiveHeight disabled={saving} onPress={cancel} />
         </View>
         <View className="flex-1">
-          <Button title="Save" leftIcon="check" fullWidth disabled={!loaded} loading={saving} onPress={save} />
+          <Button
+            title={previewingPlus ? 'See Plus' : 'Save'}
+            leftIcon={previewingPlus ? undefined : 'check'}
+            fullWidth
+            adaptiveHeight
+            disabled={!loaded}
+            loading={saving}
+            onPress={save}
+          />
         </View>
       </View>
     </Screen>
