@@ -1,3 +1,10 @@
+# [0.2.0-preview.32](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.31...v0.2.0-preview.32) (2026-12-10)
+
+
+### Bug Fixes
+
+* bound the Manage moods scroll area in Android preview ([1d839a8](https://github.com/WalkingStatue/moodpixels/commit/1d839a8712c35057d87cfa8fe7e1545bddec20dd))
+
 # [0.2.0-preview.31](https://github.com/WalkingStatue/moodpixels/compare/v0.2.0-preview.30...v0.2.0-preview.31) (2026-12-10)
 
 
