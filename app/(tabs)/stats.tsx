@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { View, useWindowDimensions } from 'react-native';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo, useState } from 'react';
@@ -6,6 +7,9 @@ import { dayEntries, dayEntryMoods, moodDefinitions } from '../../db/schema';
 import { sql } from 'drizzle-orm';
 import { computeStreaks, todayStr } from '../../lib/streaks';
 import { MONTH_NAMES, cellSizeFor, daysInMonth, dateKey } from '../../lib/grid';
+import { Button } from '../../components/Button';
+import { completedReviewMonths } from '../../lib/monthlyReview';
+import { plusPreviewAvailable } from '../../lib/plusPreview';
 import { Screen } from '../../components/Screen';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { AppText } from '../../components/AppText';
@@ -41,12 +45,14 @@ const monthPrefix = (year: number, month: number) => `${year}-${String(month).pa
 
 export default function StatsScreen() {
   const colors = useThemeColors();
+  const router = useRouter();
   const { width: windowWidth } = useWindowDimensions();
   const weekStart = useWeekStart();
 
   const today = todayStr();
   const now = new Date();
   const [[year, month], setPeriod] = useState<[number, number]>([now.getFullYear(), now.getMonth() + 1]);
+  const [reviewMonth] = completedReviewMonths(now);
   const isCurrentMonth = year === now.getFullYear() && month === now.getMonth() + 1;
   const prefix = monthPrefix(year, month);
   const [prevYear, prevMonth] = shiftMonth(year, month, -1);
@@ -55,6 +61,10 @@ export default function StatsScreen() {
   const { data: datesData } = useLiveQuery(
     db.select({ date: dayEntries.date }).from(dayEntries).orderBy(dayEntries.date),
   );
+
+  const reviewDays = plusPreviewAvailable
+    ? datesData.filter(({ date }) => date.startsWith(reviewMonth)).length
+    : 0;
 
   const { data: entriesData } = useLiveQuery(
     db
@@ -177,6 +187,17 @@ export default function StatsScreen() {
       <ScreenHeader title="Insights" subtitle="How your months have felt" />
 
       <View className="px-screen">
+        {plusPreviewAvailable && (
+          <Card className="mb-4 px-4 py-4 gap-2">
+            <AppText variant="callout">Monthly review</AppText>
+            <AppText color="text-textMuted">
+              {reviewDays > 0
+                ? `You logged ${reviewDays} ${reviewDays === 1 ? 'day' : 'days'} in ${MONTH_NAMES[Number(reviewMonth.slice(5)) - 1]}.`
+                : 'See how two months of moods and notes look side by side.'}
+            </AppText>
+            <Button title="Preview monthly review" variant="secondary" adaptiveHeight onPress={() => router.push('/monthly-review')} />
+          </Card>
+        )}
         <PeriodSelector
           title={monthName}
           badge={`${year}`}

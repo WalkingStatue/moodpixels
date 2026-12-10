@@ -32,7 +32,7 @@ type AppearanceContextValue = {
    * every screen at once.
    */
   avatar: EmotionName;
-  setAvatar: (next: EmotionName) => void;
+  setAvatar: (next: EmotionName) => Promise<void>;
   /** False until the stored preferences have been read and applied. */
   ready: boolean;
 };
@@ -118,15 +118,10 @@ export function AppearanceProvider({ children }: { children: React.ReactNode }) 
     [setColorScheme],
   );
 
-  const setAvatar = useCallback((next: EmotionName) => {
+  const setAvatar = useCallback(async (next: EmotionName) => {
+    await saveAvatarEmotion(next);
     setAvatarState(next);
-    // Pushed into the accent store immediately, so every screen repaints on
-    // this render rather than on the next launch.
     setAccentBase(moodColors[next]);
-    saveAvatarEmotion(next).catch((e) => {
-      // The change is already applied; only its persistence failed.
-      console.error('Could not save the profile face', e);
-    });
   }, []);
 
   /**

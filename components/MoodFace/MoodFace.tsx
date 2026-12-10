@@ -47,6 +47,7 @@ export const MoodFace = React.memo(function MoodFace({
   color,
   size = 32,
   variant = '3d',
+  faceStyle = 'classic',
   style,
 }: MoodFaceProps) {
   const config = emotionMap[emotion];
@@ -71,13 +72,29 @@ export const MoodFace = React.memo(function MoodFace({
 
   if (!config) return null;
 
-  const is3d = variant === '3d' && size >= FLAT_THRESHOLD;
+  const is3d = faceStyle === 'classic' && variant === '3d' && size >= FLAT_THRESHOLD;
   const orbId = `mf-orb-${uid}`;
   const occId = `mf-occ-${uid}`;
 
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100" style={style}>
-      {is3d ? (
+      {faceStyle === 'pixel' ? (
+        <>
+          <Path d="M20 5H80V12H89V21H96V79H89V88H80V95H20V88H11V79H4V21H11V12H20Z" fill={faceColor} />
+          <Path d="M20 15H77V22H23V36H16V22H20Z" fill={shading.top} />
+          <Path d="M82 61H89V79H80V88H22V81H76V74H82Z" fill={shading.low} />
+        </>
+      ) : faceStyle === 'doodle' ? (
+        <>
+          <Path
+            d="M46 6C69 2 90 20 93 43C99 67 82 91 57 94C34 99 9 81 6 56C2 32 19 9 46 6Z"
+            fill={shading.top}
+            stroke={palette.stroke}
+            strokeWidth={3}
+          />
+          <Path d="M19 37Q22 24 34 18M72 80L82 70M79 82L86 75" stroke={palette.stroke} strokeWidth={2} strokeLinecap="round" fill="none" />
+        </>
+      ) : is3d ? (
         <>
           <Defs>
             <RadialGradient id={orbId} cx="34%" cy="27%" r="82%">

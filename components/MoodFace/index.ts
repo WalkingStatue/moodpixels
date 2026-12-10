@@ -4,6 +4,7 @@ export { emotionMap } from './emotionMap';
 export { labelToEmotion } from './labelToEmotion';
 export type {
   MoodFaceProps,
+  FaceStyle,
   MoodFaceVariant,
   FacePalette,
   EmotionName,
