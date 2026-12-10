@@ -121,6 +121,7 @@ function DayPickerContent({
                 disabled={disabled}
                 haptic
                 activeScale={0.92}
+                fill
                 containerClassName="w-full h-full"
                 className="flex-1 items-center justify-center rounded-full"
                 style={{
